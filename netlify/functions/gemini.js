@@ -7,7 +7,8 @@ exports.handler = async function(event, context) {
     const { prompt } = JSON.parse(event.body);
     const API_KEY = process.env.GEMINI_API_KEY; 
     
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${API_KEY}`;
+    // 🟢 อัปเดตใช้ Gemini 2.5 Flash รุ่นใหม่ล่าสุด
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${API_KEY}`;
 
     const response = await fetch(url, {
       method: 'POST',
@@ -19,7 +20,6 @@ exports.handler = async function(event, context) {
 
     const data = await response.json();
 
-    // 🟢 เพิ่มโค้ดบรรทัดนี้: ให้พิมพ์ Error จาก Google ลงใน Log
     if (data.error) {
         console.error("❌ Google AI แจ้งปัญหามาว่า:", data.error.message);
     }
