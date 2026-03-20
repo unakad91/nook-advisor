@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, viewport-fit=cover">
+    <title>FWD Planner Pro Max (Nook Advisor)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        html, body {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: hidden !important;
+            position: relative;
+            overscroll-behavior-x: none;
+            -webkit-text-size-adjust: 100%;
+            touch-action: manipulation;
+        }
+        body { font-family: 'Sarabun', sans-serif; background-color: #F0F4F8; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        .text-fwd { color: #E85D10; }
+        .bg-fwd { background-color: #E85D10; }
+        .border-fwd { border-color: #E85D10; }
+        
+        /* Plan Card */
+        .plan-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid #E2E8F0;
+            background: white;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+        .plan-card:hover {
+            border-color: #FDBA74;
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -8px rgba(232, 93, 16, 0.15);
+        }
+        .plan-radio:checked + .plan-card {
+            border: 2px solid #E85D10;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(232, 93, 16, 0.1), 0 20px 25px -5px rgba(232, 93, 16, 0.15);
+            z-index: 10;
+        }
+        .plan-radio:checked + .plan-card::before {
+            content: ''; position: absolute; top: 0; left: 0; bottom: 0; width: 6px;
+            background: linear-gradient(to bottom, #E85D10, #FB923C);
+        }
+        
+        /* Select & Copy Buttons */
+        .select-btn { transition: all 0.2s; background: #F1F5F9; color: #94A3B8; border: none; font-weight: 600; }
+        .plan-radio:checked + .plan-card .select-btn {
+            background: #E85D10; color: white; box-shadow: 0 4px 12px rgba(232, 93, 16, 0.4);
+            padding-left: 1.5rem; padding-right: 1.5rem;
+        }
+        .plan-radio:checked + .plan-card .select-btn::after {
+            content: ' \f00c'; font-family: "Font Awesome 6 Free"; font-weight: 900; margin-left: 4px;
+        }
+        .copy-btn { opacity: 0.6; transition: all 0.2s; }
+        .copy-btn:hover { opacity: 1; background-color: #F1F5F9; color: #E85D10; }
+
+        /* Coverage Boxes */
+        .coverage-box { border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; height: 100%; }
+        .coverage-box.life { background-color: #F0F9FF; border-left: 4px solid #0EA5E9; }
+        .coverage-box.ci { background-color: #FEF2F2; border-left: 4px solid #EF4444; }
+
+        /* Custom Range Slider */
+        .range-container { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+        .custom-number-display {
+            font-size: 1.25rem; font-weight: bold; color: #E85D10; width: 140px; text-align: right;
+            border: 1px solid transparent; background: transparent; transition: all 0.2s;
+        }
+        .custom-number-display:focus { border-bottom: 1px solid #E85D10; outline: none; }
+        .custom-number-display.disabled { color: #cbd5e1; }
+        .range-slider {
+            flex-grow: 1; height: 6px; background: #e2e8f0; border-radius: 5px;
+            outline: none; -webkit-appearance: none; transition: opacity 0.3s;
+        }
+        .range-slider.disabled { opacity: 0.4; pointer-events: none; }
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px; background: #E85D10;
+            border-radius: 50%; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .step-btn {
+            width: 24px; height: 24px; background: #f1f5f9; color: #64748b;
+            border-radius: 4px; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 12px; transition: all 0.2s;
+        }
+        .step-btn:hover { background: #cbd5e1; color: #334155; }
+        .step-btn.disabled { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+
+        /* AI Boxes */
+        .ai-box { background: linear-gradient(135deg, #FFF7ED 0%, #FFF 100%); border: 1px solid #FED7AA; border-radius: 12px; padding: 16px; margin-bottom: 20px; position: relative; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .ai-box::before { content: '✨ Nook AI Advisor'; position: absolute; top: 0; right: 0; background: #E85D10; color: white; font-size: 10px; padding: 2px 8px; border-radius: 0 0 0 8px; font-weight: bold; }
+        .ai-box-purple { background: linear-gradient(135deg, #F3E8FF 0%, #FFF 100%); border: 1px solid #D8B4FE; border-radius: 12px; padding: 16px; margin-bottom: 20px; position: relative; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .ai-box-purple::before { content: '💬 AI Objection Killer'; position: absolute; top: 0; right: 0; background: #9333EA; color: white; font-size: 10px; padding: 2px 8px; border-radius: 0 0 0 8px; font-weight: bold; }
+        .ai-box-teal { background: linear-gradient(135deg, #ECFEFF 0%, #FFF 100%); border: 1px solid #99F6E4; border-radius: 12px; padding: 16px; margin-bottom: 20px; position: relative; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .ai-box-teal::before { content: '💡 AI Sales Idea'; position: absolute; top: 0; right: 0; background: #0D9488; color: white; font-size: 10px; padding: 2px 8px; border-radius: 0 0 0 8px; font-weight: bold; }
+        .typing-indicator span { display: inline-block; width: 6px; height: 6px; background-color: #E85D10; border-radius: 50%; animation: typing 1.4s infinite ease-in-out both; margin: 0 1px; }
+        .ai-box-purple .typing-indicator span { background-color: #9333EA; }
+        .ai-box-teal .typing-indicator span { background-color: #0D9488; }
+        .typing-indicator span:nth-child(1) { animation-delay: -0.32s; }
+        .typing-indicator span:nth-child(2) { animation-delay: -0.16s; }
+        @keyframes typing { 0%, 80%, 100% { transform: scale(0); } 40% { transform: scale(1); } }
+
+        /* Modals & Full Screen */
+        .full-screen-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: #F8FAFC; z-index: 100; overflow-y: auto; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .full-screen-overlay.active { transform: translateY(0); }
+        .modal { opacity: 0; visibility: hidden; transition: all 0.3s ease-in-out; }
+        .modal.active { opacity: 1; visibility: visible; }
+        .modal-content { transform: scale(0.95); transition: all 0.3s ease-in-out; }
+        .modal.active .modal-content { transform: scale(1); }
+
+        /* Multi-Person Animation */
+        .person-row { transition: all 0.3s ease; opacity: 1; max-height: 200px; overflow: visible; }
+        .person-row.hidden-row { opacity: 0; max-height: 0; margin: 0; padding: 0; overflow: hidden; pointer-events: none; }
+
+        /* Animation Utilities */
+        @keyframes pulse-orange { 0% { box-shadow: 0 0 0 0 rgba(232, 93, 16, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(232, 93, 16, 0); } 100% { box-shadow: 0 0 0 0 rgba(232, 93, 16, 0); } }
+        .btn-pulse { animation: pulse-orange 2s infinite; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+        /* PDF & Table Styles */
+        .fwd-table { width: 100%; border-collapse: separate; border-spacing: 0; font-family: 'Sarabun', sans-serif; font-size: 13px; background-color: white; border: 2px solid #E85D10; border-radius: 8px 8px 0 0; overflow: hidden; }
+        .fwd-table thead tr.main-header th { background: linear-gradient(180deg, #F97316 0%, #E85D10 100%); color: white; font-size: 20px; padding: 10px; border: none; text-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+        .fwd-table thead tr.col-header th { text-align: center; padding: 8px; border-bottom: 1px solid #fed7aa; border-right: 1px solid #fed7aa; font-weight: bold; color: #7c2d12; background-color: #ffedd5; font-size: 14px; vertical-align: bottom; }
+        .fwd-table thead tr.col-header th:last-child { border-right: none; }
+        .fwd-table tbody td { text-align: center; padding: 6px 4px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; color: #334155; font-weight: 500; vertical-align: middle; font-size: 14px; height: 34px; }
+        .fwd-table tbody td:last-child { border-right: none; }
+        .fwd-table tbody tr:last-child td { border-bottom: none; }
+        .fwd-table tbody tr:nth-child(even) { background-color: #f8fafc; }
+        .fwd-table tbody tr:nth-child(odd) { background-color: #ffffff; }
+        .td-age { font-weight: 700; color: #c2410c; background-color: #fff7ed; } 
+        .td-total { background-color: #fffbeb !important; font-weight: 700; color: #b45309 !important; border-left: 1px solid #fed7aa; }
+        .fwd-table tfoot td { background-color: #E85D10; color: white; font-weight: bold; text-align: center; padding: 10px; font-size: 16px; border-top: 2px solid #c2410c; }
+        
+        /* HIDDEN EXPORT CONTAINERS - Positioned way off-screen to prevent layout breaking */
+        #pdf-capture-container { position: absolute; top: 0; left: -9999px; width: 794px; min-height: 1123px; background: white; padding: 20px 30px; z-index: -9999; visibility: hidden; display: flex; flex-direction: column; box-sizing: border-box; }
+        .pdf-page-wrapper { width: 100%; background: white; display: flex; flex-direction: column; }
+        .pdf-page-header { background-color: #fff7ed; color: #ea580c; padding-top: 5px; padding-bottom: 14px; border-radius: 6px; font-weight: bold; width: 100%; text-align: center; margin-bottom: 10px; font-size: 20px; border: 1px solid #ffedd5; box-shadow: 0 2px 4px rgba(0,0,0,0.05); line-height: 1; }
+        .pdf-remark { margin-top: 10px; font-size: 11px; color: #64748b; font-style: italic; padding: 10px; background-color: #f8fafc; border-radius: 6px; border-left: 4px solid #cbd5e1; line-height: 1.5; }
+        .pdf-footer { text-align: right; font-size: 12px; color: #E85D10; font-weight: bold; border-top: 1px solid #f1f5f9; padding-top: 10px; margin-top: 15px; }
+        .pdf-mode .fwd-table { box-shadow: none; border-width: 1px; margin-bottom: 0; }
+        .pdf-mode .fwd-table thead tr.main-header th { font-size: 16px; padding: 6px; padding-bottom: 10px !important; }
+        .pdf-mode .fwd-table thead tr.col-header th { font-size: 12px; padding-top: 4px !important; padding-bottom: 12px !important; vertical-align: middle !important; text-align: center !important; line-height: 1.1; font-weight: 700 !important; }
+        .pdf-mode .fwd-table tbody td { font-size: 12px; padding-top: 0px !important; padding-bottom: 11px !important; padding-left: 2px; padding-right: 2px; height: 28px; line-height: 0.9; vertical-align: middle !important; text-align: center !important; white-space: nowrap; font-weight: 600 !important; color: #0f172a !important; }
+        .pdf-mode .td-age { color: #9a3412 !important; }
+        .pdf-mode .td-total { color: #92400e !important; }
+        .pdf-mode .fwd-table tfoot td { font-size: 14px; padding-top: 4px !important; padding-bottom: 12px !important; vertical-align: middle !important; line-height: 1.0; height: 32px; font-weight: bold !important; }
+
+        /* Compare Export Styles */
+        #compare-capture-container { position: absolute; top: 0; left: -9999px; width: 960px; background: #ffffff; padding: 50px; z-index: -9999; visibility: hidden; display: flex; flex-direction: column; box-sizing: border-box; }
+        .compare-export-table { width: 100%; border-collapse: separate; border-spacing: 0; background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(234, 88, 12, 0.15); border: 2px solid #f97316; }
+        .compare-export-table th { background: linear-gradient(to right, #ea580c, #f97316); color: white !important; font-weight: 800 !important; padding: 20px 24px !important; font-size: 20px !important; border-bottom: none !important; text-align: center !important; vertical-align: middle !important; }
+        .compare-export-table td { padding: 24px 20px !important; border-bottom: 1px solid #ffedd5 !important; font-size: 18px !important; color: #1e293b; text-align: center !important; vertical-align: middle !important; }
+        .compare-export-table td:first-child { font-weight: 800; color: #ea580c; font-size: 26px !important; }
+        .compare-export-table td:first-child span { display: block; font-size: 18px !important; margin-top: 6px; color: #64748b; font-weight: 600; margin-left: 0 !important; }
+        .compare-export-table tr:nth-child(even) td { background-color: #fff7ed !important; }
+        .compare-export-table tr:last-child td { border-bottom: none !important; }
+
+        /* Export Alignment & Size Overrides */
+        .compare-export-table .text-right, 
+        .compare-export-table .text-left { text-align: center !important; justify-content: center !important; }
+        
+        .compare-export-table .items-end { align-items: center !important; }
+        .compare-export-table .justify-end { justify-content: center !important; }
+        .compare-export-table .flex-col { align-items: center !important; }
+        
+        .compare-export-table .float-right { float: none !important; display: inline-block !important; margin-top: 10px !important; font-size: 16px !important; padding: 6px 16px !important; font-weight: 700 !important; border-radius: 8px !important; }
+        .compare-export-table .text-\\[10px\\] { font-size: 16px !important; }
+        .compare-export-table .text-\\[9px\\] { font-size: 15px !important; }
+        
+        /* Make Life & CI Numbers Pop */
+        .compare-export-table td:nth-child(2) > div:first-child,
+        .compare-export-table td:nth-child(3) > div:first-child { font-size: 28px !important; font-weight: 800 !important; display: flex; width: 100%; justify-content: center !important; border-bottom: none !important; margin-bottom: 4px !important; padding-bottom: 0 !important; }
+        
+        /* Giant Total Premium */
+        .export-label { display: none; }
+        .compare-export-table .export-label { display: block !important; }
+        .compare-export-table td:last-child { vertical-align: middle !important; }
+        .compare-export-table td:last-child .single-total-price { font-size: 46px !important; color: #c2410c !important; line-height: 1 !important; margin: 6px auto !important; font-weight: 900 !important; text-shadow: 0 2px 4px rgba(194, 65, 12, 0.15); text-align: center !important; display: block; }
+        .compare-export-table td:last-child .bg-white { box-shadow: none !important; border: none !important; padding: 0 !important; background: transparent !important; align-items: center !important; justify-content: center !important; margin: 0 !important; display: flex; flex-direction: column; }
+        .compare-export-table td:last-child .flex.justify-between { justify-content: center !important; gap: 16px !important; margin: 4px 0 !important; width: 100%; border-bottom: none !important; padding: 0 !important; }
+        .compare-export-table td:last-child .flex.justify-between:first-child { margin-top: 0 !important; }
+        .compare-export-table td:last-child .flex.justify-between:last-child { margin-bottom: 0 !important; }
+        .compare-export-table td:last-child .flex.justify-between .text-slate-700 { font-size: 28px !important; color: #c2410c !important; font-weight: 800 !important; }
+        .compare-export-table td:last-child .flex.justify-between .text-\\[9px\\] { font-size: 18px !important; font-weight: 600 !important; color: #475569 !important; }
+        .compare-export-table .border-b { border-bottom-color: transparent !important; }
+
+        /* Badges */
+        .badge-fixed { background-color: #e0f2fe; color: #0369a1; font-size: 9px; padding: 2px 6px; border-radius: 4px; margin-left: auto; display: inline-block; }
+        .badge-adjust { background-color: #fee2e2; color: #b91c1c; font-size: 9px; padding: 2px 6px; border-radius: 4px; margin-left: auto; display: inline-block; }
+
+        /* Toast */
+        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(100px); background-color: #334155; color: white; padding: 12px 24px; border-radius: 50px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); z-index: 100; display: flex; align-items: center; gap: 8px; font-weight: 500; }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body class="text-slate-800 pb-32">
+
+    <nav class="bg-white/95 backdrop-blur-sm shadow-sm sticky top-0 z-40 h-16 border-b border-slate-100">
+        <div class="container mx-auto px-4 h-full flex items-center justify-between">
+            <a href="#" class="flex items-center gap-2 text-slate-400 hover:text-fwd transition-colors text-sm font-bold">
+                <i class="fas fa-arrow-left"></i> ย้อนกลับ
+            </a>
+            <div class="font-bold text-lg text-slate-800 tracking-tight">
+                Nook <span class="text-fwd">Advisor</span>
+            </div>
+            <button onclick="unlockPlan6()" class="text-slate-300 hover:text-fwd transition-colors" title="ปลดล็อค Custom Plan">
+                <i class="fas fa-lock text-xs"></i>
+            </button>
+        </div>
+    </nav>
+
+    <header class="pt-8 pb-6 bg-gradient-to-b from-white to-slate-50">
+        <div class="container mx-auto px-4 max-w-5xl">
+            <div class="text-center mb-6">
+                <span class="inline-block px-3 py-1 bg-orange-100 text-fwd rounded-full text-[10px] font-bold uppercase tracking-widest mb-3 border border-orange-200">Total Solution Plan</span>
+                <h1 class="text-2xl md:text-4xl font-bold text-slate-900 leading-tight mb-2">
+                    สร้างกองมรดก <span class="text-slate-300">|</span> <span class="text-fwd">ปิดความเสี่ยงโรคร้าย</span>
+                </h1>
+                <p class="text-slate-500 text-sm md:text-base">แผนประกันที่รวมความมั่นคง (90/20) และความคุ้มครองสุขภาพ (CI50) ไว้ด้วยกัน</p>
+            </div>
+
+            <div class="text-center mb-8">
+                <button onclick="toggleWealthModal()" class="btn-pulse bg-gradient-to-r from-orange-500 to-red-500 text-white px-6 py-3 rounded-full font-bold shadow-lg transform transition hover:scale-105 flex items-center gap-2 mx-auto text-sm md:text-base">
+                    <i class="fas fa-key"></i> ความลับการสร้างมรดก 10 ล้าน (คลิกดูเลย!)
+                </button>
+            </div>
+
+            <div class="flex justify-center mb-6">
+                <div class="inline-flex items-center gap-3 p-2 pr-6 bg-white rounded-full shadow-sm border border-slate-100 mx-auto">
+                    <div class="w-10 h-10 rounded-full overflow-hidden border border-slate-200">
+                        <img src="https://api.dicebear.com/9.x/avataaars/svg?seed=Nook&backgroundColor=ffdfbf" alt="Nook Agent" class="w-full h-full object-cover">
+                    </div>
+                    <div class="text-left">
+                        <p class="text-[9px] text-slate-400 font-bold uppercase tracking-widest leading-none mb-0.5">ดูแลโดย</p>
+                        <p class="font-bold text-slate-700 text-sm leading-none">คุณนุ๊ก FWD</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col items-center max-w-2xl mx-auto">
+                
+                <div class="w-full flex flex-col md:flex-row gap-3 items-end mb-2">
+                    <div class="w-full flex-1">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">เพศ (ผู้เอาประกันหลัก)</label>
+                        <div class="bg-slate-100 p-1 rounded-lg flex">
+                            <button onclick="setPersonGender(0, 'm')" id="p1-btn-m" class="flex-1 py-2 rounded-md text-sm font-bold bg-white text-fwd shadow-sm transition-all">ชาย 👨</button>
+                            <button onclick="setPersonGender(0, 'f')" id="p1-btn-f" class="flex-1 py-2 rounded-md text-sm font-bold text-slate-500 hover:text-slate-700 transition-all">หญิง 👩</button>
+                        </div>
+                    </div>
+                    <div class="w-full flex-1">
+                        <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">อายุ (ปี)</label>
+                        <div class="relative">
+                            <select id="p1-age" onchange="calculate()" class="w-full bg-white border border-slate-200 rounded-lg px-3 py-2 font-bold text-slate-800 focus:outline-none focus:border-fwd appearance-none cursor-pointer text-sm">
+                                </select>
+                            <div class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                                <i class="fas fa-chevron-down text-xs"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="w-full md:w-[110px] flex-shrink-0">
+                        <label class="block text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1 text-right md:text-left">งวดชำระเบี้ย</label>
+                        <div class="relative">
+                            <select id="payment-mode" onchange="setPaymentMode()" class="w-full bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg pl-2 pr-6 py-[7px] font-bold text-slate-600 focus:outline-none focus:border-fwd appearance-none cursor-pointer text-[11px] transition-colors">
+                                <option value="yearly" selected>รายปี</option>
+                                <option value="half">ราย 6 เดือน</option>
+                                <option value="monthly">รายเดือน</option>
+                            </select>
+                            <div class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                                <i class="fas fa-chevron-down text-[9px]"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="w-full border-t border-slate-100 pt-2 mt-2">
+                    <div class="flex justify-center" id="add-btn-container">
+                        <button onclick="addNextPerson()" class="text-[10px] text-slate-400 hover:text-fwd transition-colors flex items-center gap-1 py-1">
+                            <i class="fas fa-plus-circle"></i> เพิ่มคนที่ 2, 3, 4 (เพื่อดูเบี้ยรวม)
+                        </button>
+                    </div>
+
+                    <div id="p2-container" class="person-row hidden-row mt-2 bg-slate-50 rounded-lg p-2 border border-slate-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-1">
+                                <span class="text-[10px] font-bold text-slate-500 w-8">คนที่ 2</span>
+                                <div class="bg-white rounded p-0.5 flex text-[10px] border border-slate-200">
+                                    <button onclick="setPersonGender(1, 'm')" id="p2-btn-m" class="px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100">ช</button>
+                                    <button onclick="setPersonGender(1, 'f')" id="p2-btn-f" class="px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100">ญ</button>
+                                </div>
+                                <div class="relative w-20">
+                                    <select id="p2-age" onchange="calculate()" class="w-full bg-white border border-slate-200 rounded px-1 py-0.5 text-[10px] font-bold text-slate-700 focus:outline-none appearance-none"></select>
+                                </div>
+                            </div>
+                            <button onclick="removePerson(1)" class="text-slate-300 hover:text-red-400 text-[10px] px-2"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+
+                    <div id="p3-container" class="person-row hidden-row mt-2 bg-slate-50 rounded-lg p-2 border border-slate-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-1">
+                                <span class="text-[10px] font-bold text-slate-500 w-8">คนที่ 3</span>
+                                <div class="bg-white rounded p-0.5 flex text-[10px] border border-slate-200">
+                                    <button onclick="setPersonGender(2, 'm')" id="p3-btn-m" class="px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100">ช</button>
+                                    <button onclick="setPersonGender(2, 'f')" id="p3-btn-f" class="px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100">ญ</button>
+                                </div>
+                                <div class="relative w-20">
+                                    <select id="p3-age" onchange="calculate()" class="w-full bg-white border border-slate-200 rounded px-1 py-0.5 text-[10px] font-bold text-slate-700 focus:outline-none appearance-none"></select>
+                                </div>
+                            </div>
+                            <button onclick="removePerson(2)" class="text-slate-300 hover:text-red-400 text-[10px] px-2"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+
+                    <div id="p4-container" class="person-row hidden-row mt-2 bg-slate-50 rounded-lg p-2 border border-slate-100">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 flex-1">
+                                <span class="text-[10px] font-bold text-slate-500 w-8">คนที่ 4</span>
+                                <div class="bg-white rounded p-0.5 flex text-[10px] border border-slate-200">
+                                    <button onclick="setPersonGender(3, 'm')" id="p4-btn-m" class="px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100">ช</button>
+                                    <button onclick="setPersonGender(3, 'f')" id="p4-btn-f" class="px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100">ญ</button>
+                                </div>
+                                <div class="relative w-20">
+                                    <select id="p4-age" onchange="calculate()" class="w-full bg-white border border-slate-200 rounded px-1 py-0.5 text-[10px] font-bold text-slate-700 focus:outline-none appearance-none"></select>
+                                </div>
+                            </div>
+                            <button onclick="removePerson(3)" class="text-slate-300 hover:text-red-400 text-[10px] px-2"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </header>
+
+    <div class="container mx-auto px-4 max-w-4xl mb-12">
+        
+        <div class="flex flex-col mb-4 gap-3">
+            <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2 px-1">
+                <i class="fas fa-layer-group text-fwd"></i> เลือกแผนความคุ้มครอง
+            </h2>
+            
+            <div class="flex flex-col md:flex-row gap-3 justify-between">
+                <div class="flex gap-2 flex-wrap">
+                    <button onclick="toggleCompareModal()" class="text-[10px] font-bold text-white bg-slate-800 border border-slate-800 px-3 py-1.5 rounded-full hover:bg-slate-700 transition-colors shadow-sm flex items-center gap-1">
+                        <i class="fas fa-balance-scale"></i> เปรียบเทียบ
+                    </button>
+                    <button onclick="togglePaymentCompareModal()" class="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-full hover:bg-emerald-100 transition-colors flex items-center gap-1">
+                        <i class="fas fa-coins"></i> คุ้มค่าชำระเบี้ย
+                    </button>
+                    <button onclick="toggleConditionModal()" class="text-[10px] font-bold text-red-500 bg-red-50 border border-red-100 px-3 py-1.5 rounded-full hover:bg-red-100 transition-colors">
+                        เงื่อนไข
+                    </button>
+                    <button onclick="toggleBenefitModal()" class="text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-full hover:bg-slate-50 transition-colors">
+                        ตัวอย่างการจ่าย
+                    </button>
+                    <button onclick="toggleCIModal()" class="text-[10px] font-bold text-fwd bg-orange-50 px-3 py-1.5 rounded-full hover:bg-orange-100 transition-colors">
+                        <i class="fas fa-list-ul"></i> 50 โรคร้าย
+                    </button>
+                </div>
+                
+                <div class="flex gap-2 flex-wrap md:justify-end">
+                    <button onclick="callGeminiAdvisor()" class="text-[10px] font-bold text-white bg-gradient-to-r from-blue-500 to-indigo-600 border border-indigo-600 px-3 py-1.5 rounded-full hover:scale-105 transition-transform shadow-sm flex items-center gap-1">
+                        <i class="fas fa-magic"></i> วิเคราะห์แผน
+                    </button>
+                    <button onclick="toggleObjectionBox()" class="text-[10px] font-bold text-white bg-gradient-to-r from-purple-500 to-pink-600 border border-purple-600 px-3 py-1.5 rounded-full hover:scale-105 transition-transform shadow-sm flex items-center gap-1">
+                        <i class="fas fa-comments"></i> ตอบข้อโต้แย้ง
+                    </button>
+                    <button onclick="toggleSalesBox()" class="text-[10px] font-bold text-white bg-gradient-to-r from-teal-500 to-emerald-600 border border-teal-600 px-3 py-1.5 rounded-full hover:scale-105 transition-transform shadow-sm flex items-center gap-1">
+                        <i class="fas fa-lightbulb"></i> ไอเดียขาย
+                    </button>
+                    <button onclick="toggleFutureOverlay()" class="text-[10px] font-bold text-white bg-slate-900 border border-slate-900 px-3 py-1.5 rounded-full hover:bg-slate-700 transition-colors shadow-sm flex items-center gap-1">
+                        <i class="fas fa-chart-line"></i> ตารางเบี้ยล่วงหน้า
+                    </button>
+                    <button onclick="openReplyModal()" class="text-[10px] font-bold text-white bg-gradient-to-r from-slate-600 to-slate-800 border border-slate-700 px-3 py-1.5 rounded-full hover:scale-105 transition-transform shadow-sm flex items-center gap-1">
+                        <i class="fas fa-reply-all"></i> ข้อความตอบกลับ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="ai-advisor-box" class="hidden mb-4">
+            <div class="ai-box">
+                <div id="ai-loading" class="text-center py-4 hidden">
+                    <div class="typing-indicator mb-2"><span></span><span></span><span></span></div>
+                    <p class="text-sm text-slate-500">นุ๊กกำลังวิเคราะห์ข้อมูลอย่างละเอียด...</p>
+                </div>
+                <div id="ai-content" class="hidden">
+                    <div class="flex items-start gap-3">
+                        <div class="bg-orange-100 p-2 rounded-full">
+                            <i class="fas fa-robot text-fwd text-xl"></i>
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-slate-800 mb-1">คำแนะนำจาก Nook AI Advisor</h4>
+                            <p id="ai-text" class="text-sm text-slate-600 leading-relaxed"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="ai-objection-box" class="hidden mb-4">
+            <div class="ai-box-purple">
+                <div class="flex flex-col gap-3">
+                    <label class="text-sm font-bold text-purple-700">ลูกค้ามีข้อกังวลในเรื่องใดครับ?</label>
+                    <div class="flex gap-2">
+                        <textarea id="objection-input" rows="2" class="w-full border border-purple-200 rounded-lg p-2 text-sm focus:outline-none focus:border-purple-500 resize-none" placeholder="เช่น เบี้ยประกันดูสูงไปนิด, ขอปรึกษาครอบครัวก่อน..."></textarea>
+                        <button onclick="askGeminiObjection()" class="bg-purple-600 text-white px-4 rounded-lg font-bold hover:bg-purple-700 transition-colors flex-shrink-0 text-sm">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <div id="objection-loading" class="text-center py-4 hidden">
+                        <div class="typing-indicator mb-2"><span></span><span></span><span></span></div>
+                        <p class="text-sm text-purple-400">กำลังร่างคำตอบที่เหมาะสมให้ครับ...</p>
+                    </div>
+                    <div id="objection-content" class="hidden mt-2 bg-white/50 p-3 rounded-lg border border-purple-100">
+                        <div class="flex items-start gap-3">
+                            <div class="bg-purple-100 p-2 rounded-full flex-shrink-0">
+                                <i class="fas fa-comment-dots text-purple-600 text-lg"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-purple-800 mb-1 text-sm">บทสนทนาแนะนำสำหรับคุณนุ๊ก</h4>
+                                <p id="objection-text" class="text-sm text-slate-600 leading-relaxed"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="ai-sales-box" class="hidden mb-4">
+            <div class="ai-box-teal">
+                <div class="flex flex-col gap-3">
+                    <label class="text-sm font-bold text-teal-700">ต้องการนำเสนอแผนนี้ด้วยแนวคิดใดครับ?</label>
+                    <div class="flex gap-2">
+                        <textarea id="sales-input" rows="2" class="w-full border border-teal-200 rounded-lg p-2 text-sm focus:outline-none focus:border-teal-500 resize-none" placeholder="เช่น เปรียบเทียบกับค่าใช้จ่ายฟุ่มเฟือย, เน้นความคุ้มครองระยะยาว..."></textarea>
+                        <button onclick="askGeminiSales()" class="bg-teal-600 text-white px-4 rounded-lg font-bold hover:bg-teal-700 transition-colors flex-shrink-0 text-sm">
+                            <i class="fas fa-lightbulb"></i>
+                        </button>
+                    </div>
+                    <div id="sales-loading" class="text-center py-4 hidden">
+                        <div class="typing-indicator mb-2"><span></span><span></span><span></span></div>
+                        <p class="text-sm text-teal-500">กำลังเรียบเรียงบทนำเสนอ...</p>
+                    </div>
+                    <div id="sales-content" class="hidden mt-2 bg-white/50 p-3 rounded-lg border border-teal-100">
+                        <div class="flex items-start gap-3">
+                            <div class="bg-teal-100 p-2 rounded-full flex-shrink-0">
+                                <i class="fas fa-microphone-alt text-teal-600 text-lg"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-teal-800 mb-1 text-sm">แนวทางการนำเสนอสำหรับคุณนุ๊ก</h4>
+                                <p id="sales-text" class="text-sm text-slate-600 leading-relaxed"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="plans-container" class="flex flex-col gap-3"></div>
+
+        <div id="plan-6-container" class="mt-3 hidden">
+            <label class="cursor-pointer group block relative z-0">
+                <input type="radio" name="plan" value="6" id="radio-plan-6" class="plan-radio sr-only" onchange="onPlanChange()">
+                <div class="plan-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+                    <div class="text-center sm:text-left sm:w-36 flex-shrink-0 w-full pb-3 sm:pb-0 border-b sm:border-b-0 sm:border-r border-slate-100 relative">
+                        <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold text-white bg-fwd uppercase tracking-widest mb-1">Custom</span>
+                        <h3 class="text-xl sm:text-2xl font-bold text-fwd leading-tight">แผน 6</h3>
+                        <div class="text-sm font-bold text-slate-500 mt-1">ออกแบบเอง</div>
+                        <div id="p6-info-display" class="text-[10px] text-slate-500 mt-2 bg-slate-50 px-2 py-1 rounded inline-block border border-slate-100 text-left w-full sm:w-auto">
+                            <!-- JS จะใส่ข้อมูล เพศ อายุ งวดชำระ ที่นี่ -->
+                        </div>
+                        <div class="mt-2 text-left">
+                            <select id="p6-type" onchange="calculate()" class="bg-slate-50 border border-slate-300 rounded px-2 py-1 w-full text-xs font-bold cursor-pointer hover:border-fwd transition-colors outline-none">
+                                <option value="90/20">90/20 (คุ้มครองยาว)</option>
+                                <option value="90/10">90/10 (ส่งสั้น 10 ปี)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex-1 w-full grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-center mb-1">
+                                <label id="p6-life-label" class="text-[10px] font-bold text-sky-600 uppercase">ทุนชีวิต (บาท)</label>
+                                <span class="badge-fixed">เบี้ยคงที่</span>
+                            </div>
+                            <div class="flex items-baseline justify-end">
+                                <input type="text" id="p6-life-display" value="200,000" readonly class="custom-number-display text-sky-700">
+                            </div>
+                            <div id="p6-life-prem-display" class="text-[9px] text-sky-500/80 font-medium text-right w-full mt-0.5">เบี้ย: 0 บ.</div>
+                            <div class="range-container mt-1">
+                                <div class="step-btn" onclick="stepValue('life', -100000)"><i class="fas fa-minus"></i></div>
+                                <input type="range" id="p6-life-range" min="200000" max="10000000" step="100000" value="200000" class="range-slider" oninput="updateDisplay('life')">
+                                <div class="step-btn" onclick="stepValue('life', 100000)"><i class="fas fa-plus"></i></div>
+                            </div>
+                            <div class="text-[9px] text-slate-400 mt-1 text-right" id="p6-life-msg">ขั้นต่ำตามเงื่อนไข</div>
+                        </div>
+                        <div class="bg-white p-3 rounded border border-slate-200 shadow-sm">
+                            <div class="flex justify-between items-center mb-1">
+                                <div class="flex items-center gap-2">
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="p6-ci-toggle" class="sr-only peer" checked onchange="validateAndCalc()">
+                                        <div class="w-7 h-4 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-red-600"></div>
+                                    </label>
+                                    <label id="p6-ci-label" class="text-[10px] font-bold text-red-600 uppercase cursor-pointer" for="p6-ci-toggle">ทุนโรคร้าย (บาท)</label>
+                                </div>
+                                <span class="badge-adjust">เบี้ยปรับตามวัย</span>
+                            </div>
+                            <div class="flex items-baseline justify-end">
+                                <input type="text" id="p6-ci-display" value="500,000" readonly class="custom-number-display text-red-700">
+                            </div>
+                            <div id="p6-ci-prem-display" class="text-[9px] text-red-500/80 font-medium text-right w-full mt-0.5">เบี้ย: 0 บ.</div>
+                            <div class="range-container mt-1">
+                                <div class="step-btn step-btn-ci" onclick="stepValue('ci', -100000)"><i class="fas fa-minus"></i></div>
+                                <input type="range" id="p6-ci-range" min="500000" max="10000000" step="100000" value="500000" class="range-slider" oninput="updateDisplay('ci')">
+                                <div class="step-btn step-btn-ci" onclick="stepValue('ci', 100000)"><i class="fas fa-plus"></i></div>
+                            </div>
+                            <div class="text-[9px] text-slate-400 mt-1 text-right" id="p6-ci-msg">ปรับได้อิสระ</div>
+                        </div>
+                    </div>
+                    <div class="text-center sm:text-right sm:w-36 flex-shrink-0 w-full pt-3 sm:pt-0 border-t sm:border-t-0 sm:border-l border-slate-100 sm:pl-4 flex flex-col items-end justify-center">
+                        <div class="text-[10px] text-slate-400 font-bold mb-1 uppercase w-full text-center sm:text-right">เบี้ยรวมผู้เอาประกันหลัก</div>
+                        <div class="w-full flex flex-col items-center sm:items-end">
+                            <div class="text-2xl font-bold text-slate-800 leading-none mb-1" id="p6-price">0</div>
+                            <div class="text-[10px] text-slate-400 mb-2" id="p6-unit">บาท/ปี</div>
+                            <div class="text-[10px] text-green-600 font-bold hidden" id="p6-discount-badge">🎉 ได้ส่วนลดเบี้ย</div>
+                        </div>
+                        <div class="select-btn rounded-lg text-xs py-2 px-4 inline-block tracking-wide mt-1">เลือกแผนนี้</div>
+                    </div>
+                </div>
+            </label>
+        </div>
+    </div>
+
+    <footer class="bg-slate-900 text-white py-12 mt-12 pb-36 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-orange-500 to-red-600"></div>
+        <div class="absolute -top-20 -right-20 w-64 h-64 bg-orange-500/10 rounded-full blur-3xl"></div>
+        <div class="absolute -bottom-20 -left-20 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl"></div>
+
+        <div class="container mx-auto px-4 max-w-2xl relative z-10">
+            <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-3xl p-8 mb-10 text-center shadow-lg">
+                <div class="w-24 h-24 rounded-full overflow-hidden border-4 border-white/20 mx-auto mb-4 p-1 bg-white">
+                    <img src="https://api.dicebear.com/9.x/avataaars/svg?seed=Nook&backgroundColor=ffdfbf" alt="Nook Agent" class="w-full h-full object-cover rounded-full">
+                </div>
+                
+                <h3 class="text-2xl font-bold text-white mb-2">สวัสดีค่ะ นุ๊ก FWD</h3>
+                <p class="text-orange-400 text-sm font-medium mb-6 uppercase tracking-wider">ตัวแทน MDRT คุณวุฒิระดับสากล</p>
+                
+                <div class="text-sm text-slate-300 leading-relaxed space-y-4 text-left bg-black/20 p-6 rounded-2xl">
+                    <p>นุ๊กเข้าใจลึกซึ้งว่า <span class="font-bold text-white">"โรคร้ายแรง"</span> น่ากลัวที่สุดตรงที่มันสามารถดึงเงินเก็บก้อนใหญ่ของครอบครัวไปจนหมดได้ในพริบตา</p>
+                    <p>นุ๊กจึงเชี่ยวชาญพิเศษในการวางแผน <span class="font-bold text-orange-300">(มรดกโรคร้ายแรง)</span> แผนประกันที่ออกแบบมาเพื่อ <span class="bg-orange-500/20 text-orange-300 px-1 rounded">ปิดรูรั่วทางการเงิน</span> ให้ครอบครัวคุณโดยเฉพาะ:</p>
+                    <ul class="space-y-2 mt-2">
+                        <li class="flex items-start gap-2"><span class="text-green-400 flex-shrink-0 mt-0.5">✅</span> <span><span class="font-bold text-white">ป้องกันเงินรั่วไหล:</span> สร้างเกราะป้องกันเงินก้อนใหญ่ของครอบครัว</span></li>
+                        <li class="flex items-start gap-2"><span class="text-green-400 flex-shrink-0 mt-0.5">✅</span> <span><span class="font-bold text-white">ป่วยมีคนจ่าย:</span> รับเงินก้อนใหญ่ทันที โดยไม่ต้องไปดึงเงินเก็บมาใช้</span></li>
+                        <li class="flex items-start gap-2"><span class="text-green-400 flex-shrink-0 mt-0.5">✅</span> <span><span class="font-bold text-white">ไม่ป่วยได้คืน:</span> สุขภาพดีจนครบสัญญา เปลี่ยนกลับเป็นเงินสด 100%</span></li>
+                    </ul>
+                    <p class="font-medium text-white italic text-center pt-4 border-t border-white/10 mt-4">"ให้นุ๊กช่วยเปลี่ยนความกังวล เป็นความมั่นคงให้ครอบครัวคุณนะคะ" 💖</p>
+                </div>
+                 <div class="mt-8 text-slate-400 text-xs space-y-1 font-light">
+                    <p>ตัวแทนประกันชีวิตอาชีพ ใบอนุญาตเลขที่ 6401016552</p>
+                    <p>ผู้แนะนำการลงทุน IC License เลขที่ทะเบียน 125180</p>
+                </div>
+            </div>
+
+            <div class="flex justify-center gap-6">
+                <a href="https://line.me/ti/p/@nookfwd" target="_blank" class="flex flex-col items-center gap-2 group">
+                    <div class="w-14 h-14 bg-[#06C755] rounded-2xl flex items-center justify-center text-white text-2xl shadow-lg shadow-[#06C755]/30 group-hover:scale-110 group-hover:-rotate-3 transition-all duration-300"><i class="fab fa-line"></i></div>
+                    <span class="text-[10px] font-bold text-slate-400 group-hover:text-[#06C755] transition-colors">LINE</span>
+                </a>
+                <a href="tel:0931408220" class="flex flex-col items-center gap-2 group">
+                    <div class="w-14 h-14 bg-fwd rounded-2xl flex items-center justify-center text-white text-xl shadow-lg shadow-orange-500/30 group-hover:scale-110 transition-all duration-300"><i class="fas fa-phone-alt"></i></div>
+                    <span class="text-[10px] font-bold text-slate-400 group-hover:text-fwd transition-colors">โทรหาเรา</span>
+                </a>
+            </div>
+            <p class="text-[10px] text-slate-600 mt-8 text-center">© 2024 Nook Insurance Advisor. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <div class="fixed bottom-0 left-0 w-full bg-white border-t border-slate-100 p-3 pb-6 z-40 shadow-[0_-5px_20px_rgba(0,0,0,0.05)]">
+        <div class="container mx-auto max-w-5xl flex items-center justify-between gap-3">
+            <div class="flex-1">
+                <div class="text-[9px] text-slate-400 font-bold uppercase">แผนที่คุณเลือก</div>
+                <div class="text-fwd font-bold text-base leading-none mb-1 truncate max-w-[150px] sm:max-w-xs" id="selected-plan-name">โปรดเลือกแผน</div>
+                <div class="text-[10px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded inline-block truncate max-w-full" id="selected-plan-total">-</div>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="sendLine()" class="bg-[#06C755] hover:bg-[#05b34c] text-white font-bold py-2.5 px-4 rounded-lg shadow-lg flex items-center gap-2 transition-all active:scale-95 text-sm">
+                    <span>ติดต่อตัวแทน</span>
+                    <i class="fab fa-line text-lg"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="password-modal" class="modal fixed inset-0 z-[60] flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closePasswordModal()"></div>
+        <div class="modal-content bg-white w-full max-w-xs rounded-2xl shadow-2xl relative z-10 p-6 text-center">
+            <h3 class="text-lg font-bold mb-4 text-slate-800">🔒 สำหรับตัวแทน</h3>
+            <input type="password" id="agent-password" class="w-full border border-slate-300 rounded-lg px-3 py-2 mb-4 text-center tracking-widest text-lg font-bold outline-none focus:border-fwd" placeholder="รหัสผ่าน" onkeyup="if(event.key==='Enter') checkPassword()">
+            <div class="flex gap-2">
+                <button onclick="closePasswordModal()" class="flex-1 bg-slate-100 text-slate-500 py-2 rounded-lg font-bold hover:bg-slate-200">ยกเลิก</button>
+                <button onclick="checkPassword()" class="flex-1 bg-fwd text-white py-2 rounded-lg font-bold hover:bg-orange-600">ยืนยัน</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="wealth-modal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="toggleWealthModal()"></div>
+        <div class="modal-content bg-white w-full max-w-md rounded-3xl shadow-2xl relative z-10 overflow-hidden">
+            <div class="bg-gradient-to-r from-orange-500 to-red-500 p-6 text-white text-center">
+                <h3 class="text-2xl font-bold mb-1">🎁 ความลับมรดกเงินล้าน</h3>
+                <p class="text-white/90 text-sm">ทำไมคนรวยถึงเลือกใช้วิธีนี้?</p>
+                <button onclick="toggleWealthModal()" class="absolute top-4 right-4 text-white/70 hover:text-white"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-6">
+                <div class="space-y-4">
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                        <h4 class="font-bold text-slate-800 mb-2 flex items-center gap-2"><i class="fas fa-bolt text-yellow-500"></i> การสร้างเงินสดทันที (Instant Wealth)</h4>
+                        <p class="text-sm text-slate-600 leading-relaxed">
+                            ถ้าคุณเก็บเงินเองเดือนละ <span class="font-bold text-fwd">2,000 บาท</span> ต้องใช้เวลาเกือบ <span class="font-bold text-fwd">400 ปี</span> ถึงจะได้ 10 ล้าน! <br>
+                            แต่ถ้าใช้แผนนี้ <span class="bg-green-100 text-green-700 px-1 rounded font-bold">เงิน 10 ล้านจะเกิดขึ้นทันที</span> ตั้งแต่วันที่กรมธรรม์อนุมัติ
+                        </p>
+                    </div>
+                    <div class="text-center text-sm text-slate-700">
+                        <p class="mb-3">จะดีกว่าไหม? ถ้าคุณสามารถ <span class="font-bold text-lg text-slate-900 block my-1">เช่า 'กองมรดก 10 ล้าน' ให้ลูกได้</span> ในราคาเพียง <span class="font-bold text-fwd">วันละ 80 บาท</span> <br><span class="text-xs text-slate-400">(น้อยกว่าค่ากาแฟหนึ่งแก้ว)</span></p>
+                    </div>
+                    <div class="pt-2">
+                        <button onclick="toggleWealthModal()" class="w-full bg-slate-800 text-white font-bold py-3 rounded-xl shadow-lg hover:bg-slate-700 transition-colors">
+                            เข้าใจแล้ว! ดูแผนประกันต่อ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="compare-modal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="toggleCompareModal()"></div>
+        <div class="modal-content bg-white w-full max-w-3xl rounded-2xl shadow-2xl relative z-10 flex flex-col max-h-[85vh]">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-start bg-slate-50 rounded-t-2xl flex-shrink-0">
+                <div class="w-full flex-1 pr-4">
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-balance-scale text-slate-600"></i> เปรียบเทียบแผน</h3>
+                        <div class="flex items-center gap-3">
+                            <label class="inline-flex items-center cursor-pointer opacity-50 hover:opacity-100 transition-opacity" title="แสดง/ซ่อนเบี้ยแยกสัญญา">
+                                <span class="mr-1 text-[9px] text-slate-500">โชว์เบี้ยย่อย</span>
+                                <div class="relative flex items-center">
+                                    <input type="checkbox" id="show-split-premium-toggle" class="sr-only peer" checked onchange="renderPlans()">
+                                    <div class="w-6 h-3.5 bg-slate-200 rounded-full peer peer-checked:bg-fwd transition-colors border border-slate-300 peer-checked:border-fwd"></div>
+                                    <div class="absolute left-[2px] bg-white w-2.5 h-2.5 rounded-full transition-transform peer-checked:translate-x-[10px] shadow-sm"></div>
+                                </div>
+                            </label>
+                            <button onclick="exportCompareImage()" class="text-xs font-bold text-white bg-fwd px-3 py-1.5 rounded-lg hover:bg-orange-600 transition-transform shadow flex items-center gap-1 active:scale-95">
+                                <i class="fas fa-download"></i> เซฟรูป
+                            </button>
+                        </div>
+                    </div>
+                    <div id="compare-people-info" class="w-full"></div>
+                </div>
+                <button onclick="toggleCompareModal()" class="w-8 h-8 flex-shrink-0 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-0 overflow-auto custom-scrollbar flex-1">
+                <table class="w-full text-sm min-w-[500px] sm:min-w-full">
+                    <thead class="bg-slate-50 text-slate-500 font-bold sticky top-0 z-10">
+                        <tr>
+                            <th class="p-3 text-left pl-4">แผน</th>
+                            <th class="p-3 text-right">ทุนชีวิต</th>
+                            <th class="p-3 text-right relative">
+                                <label class="absolute top-1 right-3 inline-flex items-center cursor-pointer opacity-50 hover:opacity-100 transition-opacity font-normal text-[9px] text-slate-500" title="รวม/แยก เบี้ยเพิ่มเติม">
+                                    <span class="mr-1">+เบี้ย</span>
+                                    <div class="relative flex items-center">
+                                        <input type="checkbox" id="compare-ci-toggle" class="sr-only peer" checked onchange="renderPlans()">
+                                        <div class="w-6 h-3.5 bg-slate-200 rounded-full peer peer-checked:bg-red-400 transition-colors border border-slate-300 peer-checked:border-red-400"></div>
+                                        <div class="absolute left-[2px] bg-white w-2.5 h-2.5 rounded-full transition-transform peer-checked:translate-x-[10px] shadow-sm"></div>
+                                    </div>
+                                </label>
+                                <div class="mt-3">ทุนโรคร้าย</div>
+                            </th>
+                            <th class="p-3 text-right pr-4" id="compare-th-price">เบี้ย/ปี</th>
+                        </tr>
+                    </thead>
+                    <tbody id="compare-table-body" class="divide-y divide-slate-100 text-slate-700">
+                    </tbody>
+                </table>
+            </div>
+            <div class="p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 text-center rounded-b-2xl">
+                * ตารางแสดงเบี้ยแยกตามผู้เอาประกันและงวดการชำระที่เลือกไว้
+            </div>
+        </div>
+    </div>
+
+    <div id="payment-compare-modal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="togglePaymentCompareModal()"></div>
+        <div class="modal-content bg-white w-full max-w-sm rounded-2xl shadow-2xl relative z-10 flex flex-col max-h-[85vh]">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-2xl flex-shrink-0">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-coins text-emerald-500"></i> เปรียบเทียบความคุ้มค่า</h3>
+                <button onclick="togglePaymentCompareModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto custom-scrollbar flex-1" id="payment-compare-content">
+                <!-- Content injected via JS -->
+            </div>
+        </div>
+    </div>
+
+    <div id="ci-modal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="toggleCIModal()"></div>
+        <div class="modal-content bg-white w-full max-w-md rounded-2xl shadow-2xl relative z-10 flex flex-col max-h-[85vh]">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-2xl flex-shrink-0">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-heartbeat text-red-500"></i> 50 โรคร้ายแรง</h3>
+                <button onclick="toggleCIModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto custom-scrollbar flex-1 bg-slate-50/50">
+                <h4 class="font-bold text-fwd mb-3 text-center">สรุปผลประโยชน์ความคุ้มครอง</h4>
+                
+                <!-- Early Stage -->
+                <details class="mb-3 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden group" open>
+                    <summary class="p-3 font-bold cursor-pointer text-slate-700 bg-orange-50/50 hover:bg-orange-50 transition-colors list-none flex justify-between items-center [&::-webkit-details-marker]:hidden">
+                        <span class="flex items-center gap-2 text-sm">🛡️ 1. ระยะเริ่มต้น (Early Stage) - 5 โรค</span>
+                        <i class="fas fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+                    </summary>
+                    <div class="p-4 text-xs text-slate-600 border-t border-slate-100">
+                        <div class="bg-blue-50 text-blue-800 p-2 rounded mb-3 font-medium border border-blue-100">
+                            <strong>เงื่อนไข:</strong> จ่าย 20% ของจำนวนเงินเอาประกันภัย (จ่ายเพียง 1 ครั้งตลอดอายุสัญญา)
+                        </div>
+                        <ol class="list-decimal pl-5 space-y-1.5 marker:text-orange-500 marker:font-bold">
+                            <li>โรคหลอดเลือดหัวใจตีบที่รักษาด้วยการสวนหลอดเลือดหัวใจ</li>
+                            <li>โรคหลอดเลือดสมองที่ต้องได้รับการผ่าตัดลอกหลอดเลือดแดงคาโรติด</li>
+                            <li>โรคมะเร็งระยะไม่ลุกลาม (Non-invasive cancer / Carcinoma in Situ)</li>
+                            <li>โรคหลอดเลือดสมองโป่งพองที่รักษาโดยใช้ขดลวดผ่านสายสวนทางหลอดเลือด</li>
+                            <li>โรคหลอดเลือดสมองที่ได้รับการรักษาโดยวิธีใส่สายสวนเส้นเลือดแดงบริเวณคอ</li>
+                        </ol>
+                    </div>
+                </details>
+
+                <!-- Last Stage -->
+                <details class="mb-3 border border-slate-200 rounded-xl bg-white shadow-sm overflow-hidden group">
+                    <summary class="p-3 font-bold cursor-pointer text-slate-700 bg-red-50/50 hover:bg-red-50 transition-colors list-none flex justify-between items-center [&::-webkit-details-marker]:hidden">
+                        <span class="flex items-center gap-2 text-sm">🚨 2. ระยะรุนแรง (Last Stage) - 45 โรค</span>
+                        <i class="fas fa-chevron-down text-slate-400 group-open:rotate-180 transition-transform"></i>
+                    </summary>
+                    <div class="p-4 text-xs text-slate-600 border-t border-slate-100">
+                        <div class="bg-red-50 text-red-800 p-2.5 rounded mb-3 border border-red-100">
+                            <p class="font-bold mb-1">เงื่อนไขการจ่าย:</p>
+                            <ul class="list-disc pl-4 space-y-1 marker:text-red-400">
+                                <li>จ่าย <strong>100%</strong> (หากไม่เคยรับผลประโยชน์ Early Stage มาก่อน)</li>
+                                <li>จ่าย <strong>80%</strong> (หากเคยรับผลประโยชน์ Early Stage ไปแล้ว)</li>
+                            </ul>
+                            <p class="text-[10px] mt-2 text-red-600 italic">*เมื่อจ่ายผลประโยชน์กลุ่มนี้แล้ว ความคุ้มครองถือเป็นอันสิ้นสุด</p>
+                        </div>
+                        <ol class="list-decimal pl-5 space-y-1.5 marker:text-red-500 marker:font-bold">
+                            <li>โรคสมองเสื่อมชนิดอัลไซเมอร์ (Alzheimer’s disease)</li>
+                            <li>โรคโลหิตจางจากไขกระดูกไม่สร้างเม็ดโลหิต</li>
+                            <li>โรคเยื่อหุ้มสมองและไขสันหลังอักเสบจากเชื้อแบคทีเรีย</li>
+                            <li>เนื้องอกในสมองชนิดที่ไม่ใช่มะเร็ง</li>
+                            <li>ตาบอด</li>
+                            <li>โรคมะเร็งระยะลุกลาม (Invasive Cancer)</li>
+                            <li>โรคกล้ามเนื้อหัวใจ</li>
+                            <li>ตับวาย</li>
+                            <li>โรคหลอดลมปอดอุดกั้นเรื้อรังขั้นรุนแรง / โรคปอดระยะสุดท้าย</li>
+                            <li>ภาวะโคม่า</li>
+                            <li>การผ่าตัดเส้นเลือดเลี้ยงกล้ามเนื้อหัวใจ</li>
+                            <li>กล้ามเนื้อหัวใจตายเฉียบพลันจากการขาดเลือด</li>
+                            <li>การผ่าตัดลิ้นหัวใจโดยวิธีการเปิดหัวใจ</li>
+                            <li>ไตวายเรื้อรัง</li>
+                            <li>การสูญเสียการได้ยิน</li>
+                            <li>การสูญเสียการดำรงชีพอย่างอิสระ</li>
+                            <li>การทุพพลภาพถาวรสิ้นเชิง (TPD)</li>
+                            <li>การสูญเสียความสามารถในการพูด</li>
+                            <li>แผลไหม้ฉกรรจ์</li>
+                            <li>การบาดเจ็บที่ศีรษะอย่างรุนแรง</li>
+                            <li>การผ่าตัดเปลี่ยนอวัยวะหรือปลูกถ่ายไขกระดูก</li>
+                            <li>โรคของเซลล์ประสาทควบคุมการเคลื่อนไหว</li>
+                            <li>โรคระบบประสาทมัลติเพิล สะเคลอโรสิส</li>
+                            <li>โรคกล้ามเนื้อเสื่อม</li>
+                            <li>โรคไวรัสตับอักเสบขั้นรุนแรง</li>
+                            <li>โรคเส้นเลือดหัวใจตีบ</li>
+                            <li>อัมพาตของกล้ามเนื้อแขนหรือขา</li>
+                            <li>โรคพาร์กินสัน</li>
+                            <li>โรคแรงดันในหลอดเลือดแดงปอดสูงแบบปฐมภูมิ</li>
+                            <li>ภาวะข้ออักเสบรูมาตอยด์ชนิดรุนแรง</li>
+                            <li>โรคหลอดเลือดสมองแตกหรืออุดตัน</li>
+                            <li>การผ่าตัดเส้นเลือดแดงใหญ่ เอออร์ต้า</li>
+                            <li>ไตอักเสบลูปูส จากโรคซิสเต็มมิค ลูปูส อิริเธมาโตซูส</li>
+                            <li>สมองอักเสบจากเชื้อไวรัส</li>
+                            <li>ภาวะอะแพลลิก</li>
+                            <li>โรคหลอดเลือดสมองโป่งพองที่ต้องรักษาโดยการผ่าตัด</li>
+                            <li>การฉีกขาดของรากประสาทต้นแขน</li>
+                            <li>โรคโปลิโอ</li>
+                            <li>การผ่าตัดกระดูกสันหลังคดที่ไม่ทราบสาเหตุ</li>
+                            <li>ภาวะตับอ่อนอักเสบที่กลับเป็นซ้ำและเรื้อรัง</li>
+                            <li>โรคเท้าช้าง</li>
+                            <li>โรคถุงน้ำในไต</li>
+                            <li>โรคเนื้อเยื่อพังผืดอักเสบติดเชื้อและเป็นเนื้อตาย</li>
+                            <li>โรคหนังแข็งชนิดลุกลาม</li>
+                            <li>โรคลำไส้อักเสบเป็นแผลรุนแรง</li>
+                        </ol>
+                    </div>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <div id="benefit-modal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="toggleBenefitModal()"></div>
+        <div class="modal-content bg-white w-full max-w-lg rounded-2xl shadow-2xl relative z-10 max-h-[85vh] flex flex-col">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-2xl">
+                <h3 class="text-lg font-bold text-slate-800">ตัวอย่างการจ่ายผลประโยชน์</h3>
+                <button onclick="toggleBenefitModal()" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto custom-scrollbar space-y-4">
+                <div class="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                    <h4 class="font-bold text-blue-900 text-sm mb-2">1. กรณีเสียชีวิต (ทุกกรณี)</h4>
+                    <p class="text-xs text-slate-700">จ่าย <span class="font-bold">100%</span> ของทุนประกัน (หรือเบี้ยที่จ่ายมา หากมากกว่า) ให้ผู้รับผลประโยชน์</p>
+                </div>
+                <div class="bg-red-50 p-3 rounded-lg border border-red-100">
+                    <h4 class="font-bold text-red-900 text-sm mb-2">2. กรณีตรวจเจอโรคร้าย (50 โรค)</h4>
+                    <p class="text-xs text-slate-700">จ่ายเงินก้อน <span class="font-bold">ตามทุนประกันโรคร้าย</span> ให้ผู้เอาประกันทันที เพื่อนำไปรักษาตัว</p>
+                </div>
+                <div class="bg-green-50 p-3 rounded-lg border border-green-100">
+                    <h4 class="font-bold text-green-900 text-sm mb-2">3. กรณีอยู่ครบสัญญา (อายุ 90)</h4>
+                    <p class="text-xs text-slate-700">คืนเงิน <span class="font-bold">100%</span> ของทุนประกันชีวิต ให้ผู้เอาประกัน</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="conditions-modal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="toggleConditionModal()"></div>
+        <div class="modal-content bg-white w-full max-w-lg rounded-2xl shadow-2xl relative z-10 max-h-[85vh] flex flex-col">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-2xl">
+                <h3 class="text-lg font-bold text-slate-800">เงื่อนไขสำคัญ</h3>
+                <button onclick="toggleConditionModal()" class="text-slate-400 hover:text-slate-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-5 overflow-y-auto custom-scrollbar text-sm text-slate-600 space-y-3">
+                <p><i class="fas fa-clock text-orange-400 mr-1"></i> <span class="font-bold text-slate-800">ระยะเวลารอคอย:</span> 90 วัน สำหรับโรคร้ายแรง</p>
+                <p><i class="fas fa-skull-crossbones text-slate-400 mr-1"></i> <span class="font-bold text-slate-800">การฆ่าตัวตาย:</span> ภายใน 1 ปี ไม่คุ้มครอง</p>
+                <p><i class="fas fa-file-signature text-slate-400 mr-1"></i> <span class="font-bold text-slate-800">โต้แย้งสัญญา:</span> ภายใน 2 ปี</p>
+                <div class="bg-slate-50 p-3 rounded text-xs mt-2">
+                    * ข้อยกเว้นอื่นๆ เป็นไปตามกรมธรรม์ เช่น การปกปิดความจริง, การกระทำผิดกฎหมาย, สงคราม ฯลฯ
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="reply-modal" class="modal fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="toggleReplyModal()"></div>
+        <div class="modal-content bg-white w-full max-w-2xl rounded-2xl shadow-2xl relative z-10 flex flex-col max-h-[90vh]">
+            <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-2xl flex-shrink-0">
+                <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fas fa-reply-all text-slate-600"></i> ข้อความตอบกลับลูกค้า</h3>
+                <button onclick="toggleReplyModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-3 bg-white border-b border-slate-100 flex items-center gap-3 flex-shrink-0 shadow-sm z-10">
+                <span class="text-sm font-bold text-slate-600"><i class="fas fa-sync-alt mr-1 text-fwd"></i> เปลี่ยนแผนอ้างอิง:</span>
+                <select id="reply-plan-select" onchange="renderReplyMessages()" class="flex-1 border border-slate-300 rounded-lg px-2 py-1.5 text-sm font-bold text-slate-700 outline-none focus:border-fwd">
+                </select>
+            </div>
+            <div class="p-4 overflow-y-auto custom-scrollbar flex-1 space-y-4 bg-slate-50/50" id="reply-messages-container">
+            </div>
+        </div>
+    </div>
+
+    <div id="future-overlay" class="full-screen-overlay">
+        <div class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex justify-between items-center shadow-sm">
+            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i class="fas fa-chart-line text-fwd"></i> ตารางเบี้ยล่วงหน้า <span class="text-xs font-normal text-slate-500">(ผู้เอาประกันหลัก)</span>
+            </h3>
+            <div class="flex gap-2 items-center">
+                 <div class="hidden sm:flex items-center gap-2 mr-2 text-sm text-slate-500">
+                     <span>ระยะเวลา:</span>
+                     <select id="future-duration" onchange="renderFutureTable()" class="bg-slate-100 border-none rounded px-2 py-1 font-bold cursor-pointer hover:bg-slate-200 focus:ring-0">
+                         <option value="10">10 ปี</option>
+                         <option value="20" selected>20 ปี</option>
+                         <option value="30">30 ปี</option>
+                         <option value="60">ถึงอายุ 60</option>
+                         <option value="84">ถึงอายุ 84</option>
+                     </select>
+                 </div>
+                <button onclick="exportFullPDF()" class="bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2 px-4 rounded-full shadow flex items-center gap-2 hover:scale-105 transition-transform">
+                    <i class="fas fa-file-pdf"></i> บันทึก PDF
+                </button>
+                <button onclick="toggleFutureOverlay()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors">
+                    <i class="fas fa-times text-lg"></i>
+                </button>
+            </div>
+        </div>
+        <div class="sm:hidden px-4 py-3 bg-white border-b border-slate-100 sticky top-[61px] z-40">
+             <div class="flex items-center gap-2 text-sm text-slate-500 justify-center">
+                 <span>ระยะเวลา:</span>
+                 <select id="future-duration-mobile" onchange="syncDuration(this.value); renderFutureTable();" class="bg-slate-100 border-none rounded px-2 py-1 font-bold cursor-pointer w-full max-w-[150px]">
+                     <option value="10">10 ปี</option>
+                     <option value="20" selected>20 ปี</option>
+                     <option value="30">30 ปี</option>
+                     <option value="60">ถึงอายุ 60</option>
+                     <option value="84">ถึงอายุ 84</option>
+                 </select>
+             </div>
+        </div>
+        <div class="container mx-auto max-w-4xl p-4 pb-20 min-h-screen flex justify-center">
+            <div id="screen-table-container" class="w-full overflow-x-auto custom-scrollbar pb-4"></div>
+        </div>
+    </div>
+
+    <div id="pdf-capture-container" class="pdf-mode"></div>
+
+    <div id="compare-capture-container">
+        <div style="text-align: center; margin-bottom: 30px; border-bottom: 3px solid #f97316; padding-bottom: 20px;">
+            <h2 style="color: #ea580c; font-size: 42px; font-weight: 800; margin: 0; line-height: 1.2; text-shadow: 0 2px 4px rgba(234, 88, 12, 0.15);">เปรียบเทียบแผน</h2>
+            <p style="color: #475569; font-size: 20px; margin-top: 12px; font-weight: 700;" id="compare-export-people-info"></p>
+        </div>
+        <div id="compare-export-table-container"></div>
+        <div style="margin-top: 30px; display: flex; justify-content: space-between; align-items: flex-end;">
+            <div style="font-size: 14px; color: #64748b; line-height: 1.6; background: #f8fafc; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; flex: 1; margin-right: 20px;">
+                <strong style="color: #475569; font-size: 15px;">📌 หมายเหตุ:</strong><br>
+                <span style="display: inline-block; margin-top: 4px;">* เบี้ยประกันอ้างอิงตามเพศ อายุ และรูปแบบการชำระที่เลือก</span><br>
+                <span>* แผนโรคร้ายแรง (CI50) เบี้ยจะปรับตามช่วงอายุ</span><br>
+                <span>* เงื่อนไขความคุ้มครองเป็นไปตามที่กรมธรรม์กำหนด</span>
+            </div>
+            <div style="text-align: right; background: linear-gradient(to right, #fff7ed, #ffedd5); padding: 16px 24px; border-radius: 12px; border: 1px solid #fed7aa; border-bottom: 4px solid #ea580c; flex-shrink: 0;">
+                <div style="font-size: 20px; font-weight: 800; color: #ea580c; margin-bottom: 6px;">ติดต่อ คุณนุ๊ก FWD</div>
+                <div style="font-size: 16px; color: #334155; font-weight: 700;"><i class="fas fa-phone-alt" style="color:#ea580c;"></i> 093-140-8220 &nbsp;|&nbsp; <i class="fab fa-line text-[#06C755]"></i> @nookfwd</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="toast">
+        <i class="fas fa-check-circle text-green-400"></i>
+        <span id="toast-msg">ดำเนินการสำเร็จ!</span>
+    </div>
+
+    <script>
+        // --- DATA ---
+        const apiKey = "";
+        const plansData = [
+            { id: 1, name: "Basic", label: "แผนเริ่มต้น", lifeSum: 200000, ciSum: 1000000 },
+            { id: 2, name: "Standard", label: "ยอดนิยม", lifeSum: 200000, ciSum: 2000000 },
+            { id: 3, name: "Plus", label: "แนะนำ", lifeSum: 200000, ciSum: 3000000 },
+            { id: 4, name: "Premium", label: "ครอบคลุม", lifeSum: 200000, ciSum: 5000000 },
+            { id: 5, name: "Ultimate", label: "สูงสุด", lifeSum: 200000, ciSum: 10000000 }
+        ];
+        const rates_90_20 = { m: { 0:11.4, 1:11.7, 2:11.9, 3:12.1, 4:12.4, 5:12.7, 6:13.0, 7:13.3, 8:13.8, 9:14.2, 10:14.6, 11:15.0, 12:15.4, 13:15.8, 14:16.3, 15:16.6, 16:17.1, 17:17.5, 18:17.9, 19:18.3, 20:18.7, 21:19.3, 22:19.8, 23:20.4, 24:20.4, 25:20.9, 26:21.5, 27:22.0, 28:22.6, 29:23.1, 30:23.7, 31:24.2, 32:24.8, 33:25.3, 34:25.9, 35:26.4, 36:27.5, 37:28.1, 38:28.6, 39:29.2, 40:30.0, 41:30.8, 42:31.9, 43:33.0, 44:34.1, 45:34.7, 46:35.8, 47:36.9, 48:38.0, 49:39.1, 50:40.2, 51:41.3, 52:42.9, 53:44.0, 54:46.2, 55:47.3, 56:49.5, 57:51.7, 58:53.4, 59:55.0, 60:57.2, 61:59.4, 62:62.2, 63:64.4, 64:67.1, 65:69.9 }, f: { 0:9.2, 1:9.4, 2:9.6, 3:9.8, 4:10.0, 5:10.2, 6:10.5, 7:10.7, 8:10.9, 9:11.1, 10:11.4, 11:11.7, 12:12.0, 13:12.3, 14:12.8, 15:13.1, 16:13.3, 17:13.8, 18:14.1, 19:14.6, 20:14.9, 21:15.3, 22:15.7, 23:16.1, 24:16.5, 25:17.1, 26:17.5, 27:17.8, 28:18.3, 29:18.8, 30:19.4, 31:19.9, 32:20.6, 33:21.1, 34:21.8, 35:22.3, 36:23.1, 37:23.8, 38:24.5, 39:25.2, 40:26.0, 41:26.7, 42:27.3, 43:28.4, 44:29.2, 45:30.0, 46:30.8, 47:31.9, 48:32.8, 49:33.9, 50:34.9, 51:35.9, 52:37.4, 53:38.4, 54:40.2, 55:41.8, 56:43.5, 57:45.1, 58:46.8, 59:48.4, 60:50.1, 61:51.7, 62:53.9, 63:55.6, 64:57.8, 65:60.0 } };
+        const rates_90_10 = { m: { 0:19.9, 1:20.5, 2:20.9, 3:21.5, 4:21.9, 5:22.3, 6:22.9, 7:23.7, 8:24.5, 9:25.3, 10:26.2, 11:26.2, 12:27.0, 13:27.7, 14:28.6, 15:29.4, 16:30.3, 17:31.0, 18:31.9, 19:32.8, 20:33.8, 21:34.4, 22:35.3, 23:36.3, 24:37.3, 25:38.3, 26:39.1, 27:39.7, 28:40.5, 29:41.3, 30:42.2, 31:42.9, 32:43.6, 33:44.6, 34:45.4, 35:46.6, 36:47.7, 37:49.1, 38:50.5, 39:52.0, 40:53.7, 41:55.4, 42:57.1, 43:58.9, 44:60.6, 45:62.2, 46:63.7, 47:65.3, 48:66.9, 49:68.6, 50:70.4, 51:72.2, 52:74.1, 53:76.0, 54:78.1, 55:80.2, 56:82.4, 57:84.7, 58:87.1, 59:89.7, 60:92.3, 61:95.1, 62:98.1, 63:101.2, 64:103.5, 65:104.1, 66:105.0, 67:107.0, 68:110.0, 69:111.0, 70:115.0 }, f: { 0:16.2, 1:16.5, 2:16.8, 3:17.2, 4:17.5, 5:17.8, 6:18.2, 7:18.5, 8:19.1, 9:19.6, 10:20.2, 11:20.9, 12:21.6, 13:22.2, 14:22.9, 15:23.5, 16:24.3, 17:25.2, 18:26.0, 19:26.8, 20:27.6, 21:28.2, 22:28.6, 23:29.2, 24:29.6, 25:30.1, 26:30.7, 27:31.4, 28:31.9, 29:32.6, 30:33.1, 31:33.7, 32:34.2, 33:35.0, 34:35.8, 35:36.7, 36:37.7, 37:38.9, 38:40.3, 39:41.8, 40:43.5, 41:44.9, 42:46.3, 43:47.7, 44:49.2, 45:50.6, 46:52.4, 47:54.0, 48:55.8, 49:57.5, 50:59.2, 51:61.6, 52:63.9, 53:66.3, 54:68.6, 55:70.8, 56:73.4, 57:75.5, 58:77.7, 59:80.0, 60:82.4, 61:84.9, 62:87.6, 63:90.2, 64:91.2, 65:92.2, 66:93.0, 67:95.0, 68:99.0, 69:102.0, 70:105.0 } };
+        const rates_ci50 = { m: { 16:1.64, 17:1.76, 18:1.83, 19:1.88, 20:1.88, 21:1.94, 22:1.97, 23:2.02, 24:2.08, 25:2.14, 26:2.17, 27:2.25, 28:2.32, 29:2.39, 30:2.48, 31:2.60, 32:2.76, 33:2.96, 34:3.20, 35:3.46, 36:3.77, 37:4.05, 38:4.34, 39:4.66, 40:4.98, 41:5.39, 42:5.82, 43:6.32, 44:6.87, 45:7.49, 46:8.17, 47:8.82, 48:9.47, 49:10.16, 50:10.91, 51:11.49, 52:12.38, 53:13.40, 54:14.54, 55:15.84, 56:17.48, 57:19.33, 58:21.30, 59:23.23, 60:25.79, 61:29.07, 62:32.33, 63:35.99, 64:40.12, 65:46.40, 66:51.63, 67:57.70, 68:64.39, 69:71.77, 70:79.49, 71:89.44, 72:99.85, 73:109.44, 74:119.70, 75:145.29, 76:159.24, 77:174.44, 78:190.71, 79:208.01, 80:218.78, 81:237.96, 82:257.66, 83:275.83, 84:295.03 }, f: { 16:1.20, 17:1.18, 18:1.14, 19:1.10, 20:1.08, 21:1.08, 22:1.12, 23:1.17, 24:1.24, 25:1.33, 26:1.40, 27:1.51, 28:1.62, 29:1.72, 30:1.85, 31:2.01, 32:2.22, 33:2.48, 34:2.78, 35:3.10, 36:3.45, 37:3.76, 38:4.04, 39:4.31, 40:4.58, 41:4.80, 42:5.15, 43:5.53, 44:5.96, 45:6.44, 46:7.00, 47:7.53, 48:8.04, 49:8.56, 50:9.03, 51:9.54, 52:9.88, 53:10.15, 54:10.41, 55:10.72, 56:11.35, 57:12.22, 58:13.07, 59:14.15, 60:15.70, 61:17.67, 62:19.77, 63:21.68, 64:23.73, 65:27.69, 66:31.33, 67:34.84, 68:38.88, 69:43.52, 70:48.62, 71:55.59, 72:63.24, 73:70.38, 74:78.27, 75:101.52, 76:109.33, 77:122.06, 78:135.81, 79:150.49, 80:152.34, 81:167.74, 82:183.48, 83:198.14, 84:213.63 } };
+
+        // State Multi-person
+        let people = [
+            { id: 1, active: true, gender: 'm', age: 30 },
+            { id: 2, active: false, gender: 'f', age: 30 },
+            { id: 3, active: false, gender: 'm', age: 16 },
+            { id: 4, active: false, gender: 'f', age: 16 }
+        ];
+        let plan6Unlocked = false;
+        
+        // Payment Mode States
+        let paymentModeVal = 1;
+        let paymentModeText = "รายปี";
+        let paymentUnitShort = "บ./ปี";
+
+        // --- Core Functions ---
+        function init() {
+            initAgeSelects();
+            updateUI();
+            calculate();
+        }
+
+        function initAgeSelects() {
+            // Check if Custom Plan is unlocked AND selected
+            const selRadio = document.querySelector('input[name="plan"]:checked');
+            const isCustom = selRadio && selRadio.value === '6';
+            
+            let minAge = 16;
+            let maxAge = 65;
+            
+            if (isCustom && plan6Unlocked) { minAge = 0; maxAge = 70; }
+
+            [0, 1, 2, 3].forEach(index => {
+                const sel = document.getElementById(`p${index+1}-age`);
+                if(sel) {
+                    const currentVal = parseInt(sel.value) || people[index].age;
+                    sel.innerHTML = ''; 
+                    for(let i=minAge; i<=maxAge; i++) {
+                        const o = document.createElement('option');
+                        o.value = i; o.text = i + " ปี";
+                        sel.appendChild(o);
+                    }
+                    if (currentVal >= minAge && currentVal <= maxAge) {
+                        sel.value = currentVal;
+                    } else if (currentVal < minAge) {
+                        sel.value = minAge;
+                    } else {
+                        sel.value = maxAge;
+                    }
+                }
+            });
+        }
+
+        function setPersonGender(idx, g) {
+            people[idx].gender = g;
+            updateUI();
+            calculate();
+        }
+
+        function setPaymentMode() {
+            const mode = document.getElementById('payment-mode').value;
+            if(mode === 'yearly') { paymentModeVal = 1; paymentModeText = "รายปี"; paymentUnitShort = "บ./ปี"; }
+            else if(mode === 'half') { paymentModeVal = 0.52; paymentModeText = "ราย 6 เดือน"; paymentUnitShort = "บ./งวด"; }
+            else if(mode === 'monthly') { paymentModeVal = 0.09; paymentModeText = "รายเดือน"; paymentUnitShort = "บ./เดือน"; }
+            calculate();
+        }
+
+        function addNextPerson() {
+            const nextIdx = people.findIndex(p => !p.active);
+            if(nextIdx !== -1) { people[nextIdx].active = true; updateUI(); calculate(); }
+        }
+
+        function removePerson(idx) {
+            if(idx === 0) return;
+            people[idx].active = false;
+            updateUI();
+            calculate();
+        }
+
+        function updateUI() {
+            const p1M = document.getElementById('p1-btn-m');
+            const p1F = document.getElementById('p1-btn-f');
+            if(p1M && p1F) {
+                p1M.className = people[0].gender==='m' ? "flex-1 py-2 rounded-md text-sm font-bold bg-white text-fwd shadow-sm border border-slate-200 ring-1 ring-orange-100" : "flex-1 py-2 rounded-md text-sm font-bold text-slate-500 hover:text-slate-700";
+                p1F.className = people[0].gender==='f' ? "flex-1 py-2 rounded-md text-sm font-bold bg-white text-fwd shadow-sm border border-slate-200 ring-1 ring-orange-100" : "flex-1 py-2 rounded-md text-sm font-bold text-slate-500 hover:text-slate-700";
+            }
+            
+            [1, 2, 3].forEach(idx => {
+                const btnM = document.getElementById(`p${idx+1}-btn-m`);
+                const btnF = document.getElementById(`p${idx+1}-btn-f`);
+                if(btnM && btnF) {
+                    btnM.className = people[idx].gender==='m' ? "px-2 py-0.5 rounded bg-fwd text-white font-bold" : "px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100";
+                    btnF.className = people[idx].gender==='f' ? "px-2 py-0.5 rounded bg-fwd text-white font-bold" : "px-2 py-0.5 rounded text-slate-400 hover:bg-slate-100";
+                }
+                const container = document.getElementById(`p${idx+1}-container`);
+                if(container) {
+                    if(people[idx].active) container.classList.remove('hidden-row');
+                    else container.classList.add('hidden-row');
+                }
+            });
+
+            const activeCount = people.filter(p => p.active).length;
+            const addBtn = document.getElementById('add-btn-container');
+            if(addBtn) addBtn.style.display = activeCount >= 4 ? 'none' : 'flex';
+        }
+
+        function fmt(n) { return n.toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+        function getRate(table, age) {
+            if(!table) return 0;
+            if (table[age] !== undefined) return table[age];
+            const ages = Object.keys(table).map(Number).sort((a,b)=>a-b);
+            if(age < ages[0]) return 0;
+            let low = ages[0], high = ages[ages.length-1];
+            for(let a of ages) { if(a <= age) low = a; if(a >= age && high === ages[ages.length-1]) { high = a; break; } }
+            if(low===high) return table[low];
+            return table[low] + (age-low)*(table[high]-table[low])/(high-low);
+        }
+
+        function calculate() {
+            people.forEach((p, idx) => {
+                if(p.active) {
+                    const el = document.getElementById(`p${idx+1}-age`);
+                    if(el) p.age = parseInt(el.value);
+                }
+            });
+
+            // Age logic for Plan 6 type restriction
+            const selRadio = document.querySelector('input[name="plan"]:checked');
+            if(selRadio && selRadio.value === '6') {
+                const typeSel = document.getElementById('p6-type');
+                if(typeSel) {
+                    const option9020 = typeSel.querySelector('option[value="90/20"]');
+                    if (people[0].age >= 66) {
+                        if (typeSel.value !== '90/10') typeSel.value = '90/10';
+                        if (option9020) { option9020.disabled = true; option9020.text = "90/20 (ไม่รองรับอายุ 66+)"; }
+                    } else {
+                        if (option9020) { option9020.disabled = false; option9020.text = "90/20 (คุ้มครองยาว)"; }
+                    }
+                }
+            }
+
+            renderPlans();
+            if(plan6Unlocked) calcPlan6();
+        }
+
+        function renderPlans() {
+            const container = document.getElementById('plans-container');
+            const compareBody = document.getElementById('compare-table-body');
+            if (!container) return;
+
+            // Preserve currently selected radio
+            const currentSelected = document.querySelector('input[name="plan"]:checked');
+            const currentSelectedValue = currentSelected ? currentSelected.value : "1";
+
+            // Toggle logic
+            const splitToggleEl = document.getElementById('show-split-premium-toggle');
+            const showSplit = splitToggleEl ? splitToggleEl.checked : true;
+            
+            const ciToggleEl = document.getElementById('compare-ci-toggle');
+            const showCompareCI = ciToggleEl ? ciToggleEl.checked : true;
+
+            const thPrice = document.getElementById('compare-th-price');
+            if(thPrice) thPrice.innerText = `เบี้ย (${paymentModeText})`;
+
+            container.innerHTML = '';
+            if(compareBody) compareBody.innerHTML = '';
+
+            const activePeople = people.filter(p => p.active);
+            const isSingle = activePeople.length === 1;
+
+            const p6LifeLabel = document.getElementById('p6-life-label');
+            if(p6LifeLabel) p6LifeLabel.innerText = isSingle ? 'ทุนชีวิต (บาท)' : 'ทุนชีวิต (ต่อคน)';
+            const p6CiLabel = document.getElementById('p6-ci-label');
+            if(p6CiLabel) p6CiLabel.innerText = isSingle ? 'ทุนโรคร้าย (บาท)' : 'ทุนโรคร้าย (ต่อคน)';
+
+            const comparePeopleInfo = document.getElementById('compare-people-info');
+            if (comparePeopleInfo) {
+                let infoText = '';
+                if (isSingle) {
+                    infoText = `<div class="inline-flex items-center gap-1.5 bg-white border border-slate-200 px-2 py-1 rounded-md text-slate-600 shadow-sm mt-2"><i class="fas ${activePeople[0].gender === 'm' ? 'fa-male text-sky-500' : 'fa-female text-pink-500'}"></i> ${activePeople[0].gender === 'm' ? 'ชาย' : 'หญิง'} ${activePeople[0].age} ปี</div>`;
+                } else {
+                    let badges = activePeople.map((p, i) => 
+                        `<div class="inline-flex items-center gap-1.5 bg-white border border-slate-200 px-2 py-1 rounded-md text-slate-600 shadow-sm"><i class="fas ${p.gender === 'm' ? 'fa-male text-sky-500' : 'fa-female text-pink-500'}"></i> ${p.gender === 'm' ? 'ชาย' : 'หญิง'} ${p.age} ปี</div>`
+                    ).join('');
+                    infoText = `<div class="flex flex-wrap gap-2 mt-2 w-full p-2 bg-slate-100/50 rounded-lg border border-slate-100">${badges}</div>`;
+                }
+                comparePeopleInfo.innerHTML = infoText;
+            }
+
+            plansData.forEach((plan, index) => {
+                let prices = [];
+                let totalSum = 0;
+                let totalLifePrem = 0;
+                let totalCiPrem = 0;
+                
+                people.forEach((p, idx) => {
+                    if(p.active) {
+                        const mRate = getRate(rates_90_20[p.gender], p.age);
+                        const cRate = getRate(rates_ci50[p.gender], p.age);
+                        
+                        const annualLife = Math.round((plan.lifeSum / 1000) * mRate);
+                        const annualCi = Math.round((plan.ciSum / 1000) * cRate);
+                        const lifePrem = Math.round(annualLife * paymentModeVal);
+                        const ciPrem = Math.round(annualCi * paymentModeVal);
+                        
+                        prices[idx] = { life: lifePrem, ci: ciPrem, total: lifePrem + ciPrem };
+                        totalSum += prices[idx].total;
+                        totalLifePrem += lifePrem;
+                        totalCiPrem += ciPrem;
+                    }
+                });
+
+                const isSelected = plan.id.toString() === currentSelectedValue ? 'checked' : '';
+                
+                let priceDisplayHtml = '';
+                if (isSingle) {
+                    priceDisplayHtml = `
+                        <div class="text-2xl font-bold text-slate-800 mb-1 leading-none">${fmt(prices[0].total)}</div>
+                        <div class="text-[10px] text-slate-400 mb-2">บาท (${paymentModeText})</div>
+                    `;
+                } else {
+                    let listHtml = '';
+                    people.forEach((p, idx) => {
+                        if(p.active) {
+                            const label = (p.gender === 'm' ? 'ช' : 'ญ') + p.age;
+                            listHtml += `<div class="flex justify-between w-full text-[11px] text-slate-600 mb-1">
+                                <span>${label}:</span> <span class="font-bold">${fmt(prices[idx].total)} บ.</span>
+                            </div>`;
+                        }
+                    });
+                    priceDisplayHtml = `<div class="flex flex-col w-full mb-2 bg-slate-50 p-2 rounded border border-slate-100">${listHtml}</div>`;
+                }
+
+                let cardHtml = `
+                <label class="cursor-pointer group block relative z-0">
+                    <input type="radio" name="plan" value="${plan.id}" class="plan-radio sr-only" onchange="onPlanChange()" ${isSelected}>
+                    <div class="plan-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4 sm:gap-6">
+                        
+                        <div class="text-center sm:text-left sm:w-36 flex-shrink-0 w-full pb-3 sm:pb-0 border-b sm:border-b-0 sm:border-r border-slate-100 relative">
+                             <div class="absolute top-0 right-0 sm:right-2">
+                                <button type="button" onclick="copyPlanToClipboard(${plan.id}, event)" class="copy-btn w-8 h-8 rounded-full flex items-center justify-center bg-slate-100 text-slate-400 hover:text-fwd" title="คัดลอกแผนนี้">
+                                    <i class="far fa-copy"></i>
+                                </button>
+                            </div>
+                            <span class="inline-block px-2 py-0.5 rounded text-[10px] font-bold text-slate-500 bg-slate-100 uppercase tracking-widest mb-1">${plan.label}</span>
+                            <h3 class="text-xl sm:text-2xl font-bold text-fwd leading-tight">แผน ${plan.id}</h3>
+                            <div class="text-sm font-bold text-slate-500 mt-1">${plan.name}</div>
+                        </div>
+
+                        <div class="flex-1 w-full grid grid-cols-2 gap-3 sm:gap-4">
+                            <div class="coverage-box life">
+                                <div class="text-[10px] text-sky-600 font-bold uppercase mb-1 flex items-center gap-1"><i class="fas fa-shield-alt"></i> ทุนชีวิต${isSingle ? '' : ' (ต่อคน)'}</div>
+                                <div class="text-sky-900 font-bold text-lg leading-none tracking-tight">${fmt(plan.lifeSum)}</div>
+                                <div class="text-[9px] text-sky-500/80 font-medium mt-1">เบี้ย: ${fmt(totalLifePrem)} บ.</div>
+                            </div>
+                            <div class="coverage-box ci">
+                                <div class="text-[10px] text-red-600 font-bold uppercase mb-1 flex items-center gap-1"><i class="fas fa-heartbeat"></i> ทุนโรคร้าย${isSingle ? '' : ' (ต่อคน)'}</div>
+                                <div class="text-red-900 font-bold text-lg leading-none tracking-tight">${fmt(plan.ciSum)}</div>
+                                <div class="text-[9px] text-red-500/80 font-medium mt-1">เบี้ย: ${fmt(totalCiPrem)} บ.</div>
+                            </div>
+                        </div>
+
+                        <div class="text-center sm:text-right sm:w-36 flex-shrink-0 w-full pt-3 sm:pt-0 border-t sm:border-t-0 sm:border-l border-slate-100 sm:pl-4 flex flex-col items-end justify-center">
+                            <div class="text-[10px] text-slate-400 font-bold mb-1 uppercase w-full text-center sm:text-right">${isSingle ? 'เบี้ย' + paymentModeText : 'เบี้ยรวม'}</div>
+                            <div class="w-full flex flex-col items-center sm:items-end">${priceDisplayHtml}</div>
+                            <div class="select-btn rounded-lg text-xs py-2 px-4 inline-block tracking-wide">เลือกแผน</div>
+                        </div>
+                    </div>
+                </label>
+                `;
+                container.innerHTML += cardHtml;
+                
+                if(compareBody) {
+                    let lifeColHtml = '';
+                    let ciColHtml = '';
+                    let totalColHtml = '';
+
+                    if (isSingle) {
+                        lifeColHtml = `
+                            <div class="font-bold text-sky-700 text-right">${fmt(plan.lifeSum)}</div>
+                            ${showSplit ? `<div class="text-[10px] text-slate-500 mt-1 bg-sky-50 inline-block px-1.5 py-0.5 rounded float-right">เบี้ย: ${fmt(prices[0].life)}</div>` : ''}
+                        `;
+                        ciColHtml = `
+                            <div class="font-bold text-red-600 text-right">${fmt(plan.ciSum)}</div>
+                            ${showSplit ? `<div class="text-[10px] ${showCompareCI ? 'text-slate-500 bg-red-50' : 'text-slate-300 bg-transparent'} mt-1 inline-block px-1.5 py-0.5 rounded float-right">${showCompareCI ? 'เบี้ย: ' + fmt(prices[0].ci) : '-'}</div>` : ''}
+                        `;
+                        totalColHtml = `
+                            <div class="export-label hidden text-orange-600 font-extrabold text-center" style="font-size: 20px; margin-bottom: 8px;">เบี้ยรวม</div>
+                            <div class="font-bold text-slate-800 text-sm mt-1 text-right single-total-price">${fmt(showCompareCI ? prices[0].total : prices[0].life)}</div>
+                            <div class="export-label hidden text-slate-500 font-bold text-center" style="font-size: 18px; margin-top: 8px;">บาท</div>
+                        `;
+                    } else {
+                        let lifeList = '', ciList = '', totalList = '';
+                        people.forEach((p, idx) => {
+                            if(p.active) {
+                                const labelText = (p.gender === 'm' ? 'ชาย ' : 'หญิง ') + p.age;
+                                let activeTotal = showCompareCI ? prices[idx].total : prices[idx].life;
+                                
+                                if(showSplit) {
+                                    lifeList += `<div class="flex justify-between items-center w-full py-0.5 border-b border-slate-50 last:border-none min-h-[22px]"><span class="text-[9px] text-slate-400 mr-1">${labelText}</span> <span class="font-medium">${fmt(prices[idx].life)}</span></div>`;
+                                    ciList += `<div class="flex justify-between items-center w-full py-0.5 border-b border-slate-50 last:border-none min-h-[22px]"><span class="text-[9px] text-slate-400 mr-1">${labelText}</span> <span class="font-medium ${showCompareCI ? '' : 'text-slate-300'}">${showCompareCI ? fmt(prices[idx].ci) : '-'}</span></div>`;
+                                    totalList += `<div class="flex justify-between items-center w-full py-0.5 border-b border-slate-50 last:border-none min-h-[22px]"><span class="text-[9px] text-slate-400 mr-1">${labelText}</span> <span class="font-bold text-slate-700">${fmt(activeTotal)}</span></div>`;
+                                } else {
+                                    totalList += `<div class="flex justify-between items-center w-full py-1.5 border-b border-slate-100 last:border-none"><div class="flex items-center gap-1.5"><i class="fas ${p.gender === 'm' ? 'fa-male text-sky-400' : 'fa-female text-pink-400'} text-[11px]"></i><span class="text-[10px] text-slate-500">${labelText}</span></div> <span class="font-bold text-slate-800">${fmt(activeTotal)}</span></div>`;
+                                }
+                            }
+                        });
+                        
+                        if(showSplit) {
+                            lifeColHtml = `
+                                <div class="font-bold text-sky-700 border-b border-slate-200 pb-1 mb-1 text-right h-[24px] flex items-end justify-end">${fmt(plan.lifeSum)}</div>
+                                <div class="text-[10px] text-slate-600 flex flex-col w-full">${lifeList}</div>
+                            `;
+                            ciColHtml = `
+                                <div class="font-bold text-red-600 border-b border-slate-200 pb-1 mb-1 text-right h-[24px] flex items-end justify-end">${fmt(plan.ciSum)}</div>
+                                <div class="text-[10px] text-slate-600 flex flex-col w-full">${ciList}</div>
+                            `;
+                            totalColHtml = `
+                                <div class="font-bold text-slate-400 border-b border-slate-200 pb-1 mb-1 text-right text-[10px] h-[24px] flex items-end justify-end">รายบุคคล</div>
+                                <div class="text-[10px] flex flex-col w-full">${totalList}</div>
+                            `;
+                        } else {
+                            lifeColHtml = `<div class="font-bold text-sky-700 text-right mt-1.5">${fmt(plan.lifeSum)}</div>`;
+                            ciColHtml = `<div class="font-bold text-red-600 text-right mt-1.5">${fmt(plan.ciSum)}</div>`;
+                            totalColHtml = `<div class="bg-white px-2.5 py-1 rounded-lg shadow-sm border border-slate-200 flex flex-col w-full min-w-[120px]">${totalList}</div>`;
+                        }
+                    }
+
+                    compareBody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-none">
+                        <td class="p-3 pl-4 font-bold align-top whitespace-nowrap text-fwd">แผน${plan.id} <span class="text-slate-500 font-normal ml-1 text-sm">(${plan.name})</span></td>
+                        <td class="p-3 align-top min-w-[110px]">${lifeColHtml}</td>
+                        <td class="p-3 align-top min-w-[110px]">${ciColHtml}</td>
+                        <td class="p-3 pr-4 align-top min-w-[130px] bg-orange-50/20">${totalColHtml}</td>
+                    </tr>`;
+                }
+            });
+
+            if(plan6Unlocked && compareBody) {
+                let p6Prices = [];
+                let p6LifeSum = parseInt(document.getElementById('p6-life-range').value) || 0;
+                let p6CiToggle = document.getElementById('p6-ci-toggle');
+                let p6CiSum = (p6CiToggle && p6CiToggle.checked) ? parseInt(document.getElementById('p6-ci-range').value) : 0;
+                let p6Type = document.getElementById('p6-type').value;
+                let mainRates = (p6Type === '90/10') ? rates_90_10 : rates_90_20;
+
+                people.forEach((p, idx) => {
+                    if(p.active) {
+                        let mRate = getRate(mainRates[p.gender], p.age);
+                        if(p6LifeSum >= 500000) mRate = Math.max(0, mRate - 1);
+                        let cRate = p6CiSum > 0 ? getRate(rates_ci50[p.gender], p.age) : 0;
+
+                        let lPremAnnual = Math.round((p6LifeSum / 1000) * mRate);
+                        let cPremAnnual = Math.round((p6CiSum / 1000) * cRate);
+                        let lPrem = Math.round(lPremAnnual * paymentModeVal);
+                        let cPrem = Math.round(cPremAnnual * paymentModeVal);
+                        
+                        p6Prices[idx] = { life: lPrem, ci: cPrem, total: lPrem + cPrem };
+                    }
+                });
+
+                let lifeColHtml = '';
+                let ciColHtml = '';
+                let totalColHtml = '';
+
+                if (isSingle) {
+                    lifeColHtml = `
+                        <div class="font-bold text-sky-700 text-right">${fmt(p6LifeSum)}</div>
+                        ${showSplit ? `<div class="text-[10px] text-slate-500 mt-1 bg-sky-50 inline-block px-1.5 py-0.5 rounded float-right">เบี้ย: ${fmt(p6Prices[0].life)}</div>` : ''}
+                    `;
+                    ciColHtml = `
+                        <div class="font-bold text-red-600 text-right">${fmt(p6CiSum)}</div>
+                        ${showSplit ? `<div class="text-[10px] ${showCompareCI && p6CiSum > 0 ? 'text-slate-500 bg-red-50' : 'text-slate-300 bg-transparent'} mt-1 inline-block px-1.5 py-0.5 rounded float-right">${(showCompareCI && p6CiSum > 0) ? 'เบี้ย: ' + fmt(p6Prices[0].ci) : '-'}</div>` : ''}
+                    `;
+                    totalColHtml = `
+                        <div class="export-label hidden text-orange-600 font-extrabold text-center" style="font-size: 20px; margin-bottom: 8px;">เบี้ยรวม</div>
+                        <div class="font-bold text-slate-800 text-sm mt-1 text-right single-total-price">${fmt((showCompareCI && p6CiSum > 0) ? p6Prices[0].total : p6Prices[0].life)}</div>
+                        <div class="export-label hidden text-slate-500 font-bold text-center" style="font-size: 18px; margin-top: 8px;">บาท</div>
+                    `;
+                } else {
+                    let lifeList = '', ciList = '', totalList = '';
+                    people.forEach((p, idx) => {
+                        if(p.active) {
+                            const labelText = (p.gender === 'm' ? 'ชาย ' : 'หญิง ') + p.age;
+                            let activeTotal = (showCompareCI && p6CiSum > 0) ? p6Prices[idx].total : p6Prices[idx].life;
+                            
+                            if(showSplit) {
+                                lifeList += `<div class="flex justify-between items-center w-full py-0.5 border-b border-slate-50 last:border-none min-h-[22px]"><span class="text-[9px] text-slate-400 mr-1">${labelText}</span> <span class="font-medium">${fmt(p6Prices[idx].life)}</span></div>`;
+                                ciList += `<div class="flex justify-between items-center w-full py-0.5 border-b border-slate-50 last:border-none min-h-[22px]"><span class="text-[9px] text-slate-400 mr-1">${labelText}</span> <span class="font-medium ${(showCompareCI && p6CiSum > 0) ? '' : 'text-slate-300'}">${(showCompareCI && p6CiSum > 0) ? fmt(p6Prices[idx].ci) : '-'}</span></div>`;
+                                totalList += `<div class="flex justify-between items-center w-full py-0.5 border-b border-slate-50 last:border-none min-h-[22px]"><span class="text-[9px] text-slate-400 mr-1">${labelText}</span> <span class="font-bold text-slate-700">${fmt(activeTotal)}</span></div>`;
+                            } else {
+                                totalList += `<div class="flex justify-between items-center w-full py-1.5 border-b border-slate-100 last:border-none"><div class="flex items-center gap-1.5"><i class="fas ${p.gender === 'm' ? 'fa-male text-sky-400' : 'fa-female text-pink-400'} text-[11px]"></i><span class="text-[10px] text-slate-500">${labelText}</span></div> <span class="font-bold text-slate-800">${fmt(activeTotal)}</span></div>`;
+                            }
+                        }
+                    });
+                    if(showSplit) {
+                        lifeColHtml = `
+                            <div class="font-bold text-sky-700 border-b border-slate-200 pb-1 mb-1 text-right h-[24px] flex items-end justify-end">${fmt(p6LifeSum)}</div>
+                            <div class="text-[10px] text-slate-600 flex flex-col w-full">${lifeList}</div>
+                        `;
+                        ciColHtml = `
+                            <div class="font-bold text-red-600 border-b border-slate-200 pb-1 mb-1 text-right h-[24px] flex items-end justify-end">${fmt(p6CiSum)}</div>
+                            <div class="text-[10px] text-slate-600 flex flex-col w-full">${ciList}</div>
+                        `;
+                        totalColHtml = `
+                            <div class="font-bold text-slate-400 border-b border-slate-200 pb-1 mb-1 text-right text-[10px] h-[24px] flex items-end justify-end">รายบุคคล</div>
+                            <div class="text-[10px] flex flex-col w-full">${totalList}</div>
+                        `;
+                    } else {
+                        lifeColHtml = `<div class="font-bold text-sky-700 text-right mt-1.5">${fmt(p6LifeSum)}</div>`;
+                        ciColHtml = `<div class="font-bold text-red-600 text-right mt-1.5">${fmt(p6CiSum)}</div>`;
+                        totalColHtml = `<div class="bg-white px-2.5 py-1 rounded-lg shadow-sm border border-slate-200 flex flex-col w-full min-w-[120px]">${totalList}</div>`;
+                    }
+                }
+
+                compareBody.innerHTML += `
+                <tr class="hover:bg-slate-50 transition-colors border-b border-slate-50 last:border-none bg-blue-50/30">
+                    <td class="p-3 pl-4 font-bold align-top whitespace-nowrap text-fwd">แผน 6 <span class="text-slate-500 font-normal ml-1 text-sm">(Custom)</span><div class="text-[10px] text-slate-500 mt-1">${p6Type}</div></td>
+                    <td class="p-3 align-top min-w-[110px]">${lifeColHtml}</td>
+                    <td class="p-3 align-top min-w-[110px]">${ciColHtml}</td>
+                    <td class="p-3 pr-4 align-top min-w-[130px] bg-orange-50/20">${totalColHtml}</td>
+                </tr>`;
+            }
+
+            if(plan6Unlocked) {
+                 const p6Container = document.getElementById('plan-6-container');
+                 if(p6Container) {
+                     p6Container.classList.remove('hidden');
+                     if(currentSelectedValue === '6') {
+                         document.getElementById('radio-plan-6').checked = true;
+                     }
+                 }
+            }
+            updateStickyBar();
+        }
+
+        // --- Custom Plan (Plan 6) Logic ---
+        function updateDisplay(type) {
+            const val = document.getElementById(`p6-${type}-range`).value;
+            document.getElementById(`p6-${type}-display`).value = fmt(parseInt(val));
+            validateAndCalc();
+        }
+
+        function stepValue(type, amount) {
+            if(type === 'ci' && !document.getElementById('p6-ci-toggle').checked) return;
+            const range = document.getElementById(`p6-${type}-range`);
+            let val = parseInt(range.value) + amount;
+            range.value = val; 
+            updateDisplay(type);
+        }
+
+        function validateAndCalc() {
+            const mainP = people[0];
+
+            // Update Info Display
+            const genderStr = mainP.gender === 'm' ? 'ชาย' : 'หญิง';
+            const p6Info = document.getElementById('p6-info-display');
+            if(p6Info) p6Info.innerHTML = `<div><i class="fas fa-user-circle mr-1"></i> ${genderStr} ${mainP.age} ปี</div><div class="mt-1"><i class="fas fa-wallet mr-1"></i> ชำระ${paymentModeText}</div>`;
+
+            let life = parseInt(document.getElementById('p6-life-range').value);
+            let minLife = (mainP.age <= 5) ? 300000 : 200000;
+            const lifeRange = document.getElementById('p6-life-range');
+            if(parseInt(lifeRange.min) !== minLife) lifeRange.min = minLife;
+            if(life < minLife) { life = minLife; lifeRange.value = life; document.getElementById('p6-life-display').value = fmt(life); }
+            document.getElementById('p6-life-msg').innerText = `ขั้นต่ำ ${fmt(minLife)}`;
+
+            const ciToggle = document.getElementById('p6-ci-toggle');
+            const ciRange = document.getElementById('p6-ci-range');
+            const ciDisplay = document.getElementById('p6-ci-display');
+            const ciMsg = document.getElementById('p6-ci-msg');
+            const ciStepBtns = document.querySelectorAll('.step-btn-ci');
+            
+            let ci = 0, cPrem = 0;
+            const type = document.getElementById('p6-type').value;
+            let mainRates = (type === '90/10') ? rates_90_10 : rates_90_20;
+            let mRate = getRate(mainRates[mainP.gender], mainP.age);
+            if(life >= 500000) {
+                mRate = Math.max(0, mRate - 1);
+                document.getElementById('p6-discount-badge').classList.remove('hidden');
+            } else {
+                document.getElementById('p6-discount-badge').classList.add('hidden');
+            }
+            
+            let lPremAnnual = Math.round((life/1000)*mRate);
+            let lPrem = Math.round(lPremAnnual * paymentModeVal);
+            const lifePremDisplay = document.getElementById('p6-life-prem-display');
+            if(lifePremDisplay) lifePremDisplay.innerText = `เบี้ย: ${fmt(lPrem)} บ.`;
+
+            if (ciToggle && ciToggle.checked) {
+                ciRange.disabled = false; ciRange.classList.remove('disabled'); ciStepBtns.forEach(b => b.classList.remove('disabled'));
+                ci = parseInt(ciRange.value);
+                let minCi = (life >= 1000000) ? 1000000 : 500000;
+                if(parseInt(ciRange.min) !== minCi) ciRange.min = minCi;
+                if(ci < minCi) { ci = minCi; ciRange.value = ci; }
+                ciDisplay.value = fmt(ci); ciDisplay.classList.remove('disabled'); ciDisplay.classList.add('text-red-700');
+                ciMsg.innerText = `ขั้นต่ำ ${fmt(minCi)}`;
+                let cRate = getRate(rates_ci50[mainP.gender], mainP.age);
+                let cPremAnnual = Math.round((ci/1000)*cRate);
+                cPrem = Math.round(cPremAnnual * paymentModeVal);
+                const ciPremDisplay = document.getElementById('p6-ci-prem-display');
+                if(ciPremDisplay) ciPremDisplay.innerText = `เบี้ย: ${fmt(cPrem)} บ.`;
+            } else {
+                ciRange.disabled = true; ciRange.classList.add('disabled'); ciStepBtns.forEach(b => b.classList.add('disabled'));
+                ciDisplay.value = "ไม่เลือก"; ciDisplay.classList.remove('text-red-700'); ciDisplay.classList.add('disabled');
+                ciMsg.innerText = "-"; ci = 0; cPrem = 0;
+                const ciPremDisplay = document.getElementById('p6-ci-prem-display');
+                if(ciPremDisplay) ciPremDisplay.innerText = `-`;
+            }
+            
+            let total = lPrem + cPrem;
+            document.getElementById('p6-price').innerText = fmt(total);
+            const p6Unit = document.getElementById('p6-unit');
+            if(p6Unit) p6Unit.innerText = `บาท (${paymentModeText})`;
+            updateStickyBar();
+        }
+
+        function calcPlan6() { validateAndCalc(); }
+
+        function unlockPlan6() {
+            if(plan6Unlocked) return;
+            const modal = document.getElementById('password-modal');
+            if(modal) {
+                modal.classList.add('active');
+                setTimeout(() => {
+                    const input = document.getElementById('agent-password');
+                    if(input) input.focus();
+                }, 100);
+            } else {
+                console.warn('Password modal not found');
+            }
+        }
+
+        function closePasswordModal() {
+            const modal = document.getElementById('password-modal');
+            if(modal) modal.classList.remove('active');
+            const input = document.getElementById('agent-password');
+            if(input) input.value = '';
+        }
+
+        function checkPassword() {
+            const pwdInput = document.getElementById('agent-password');
+            if(pwdInput && pwdInput.value === "9999") {
+                plan6Unlocked = true;
+                closePasswordModal();
+                initAgeSelects();
+                calculate();
+                setTimeout(() => {
+                    const radio = document.getElementById('radio-plan-6');
+                    if(radio) radio.checked = true;
+                    onPlanChange();
+                    const container = document.getElementById('plan-6-container');
+                    if(container) container.scrollIntoView({behavior:'smooth', block: 'center'});
+                }, 100);
+            } else { alert("รหัสผ่านไม่ถูกต้อง"); }
+        }
+
+        function onPlanChange() {
+            initAgeSelects();
+            calculate();
+        }
+
+        function updateStickyBar() {
+            const selectedRadio = document.querySelector('input[name="plan"]:checked');
+            const nameEl = document.getElementById('selected-plan-name');
+            const totalEl = document.getElementById('selected-plan-total');
+            
+            if (selectedRadio && nameEl && totalEl) {
+                const planId = selectedRadio.value;
+                const activePeople = people.filter(p => p.active);
+                let priceText = '';
+
+                if(planId === '6') {
+                    nameEl.innerText = "Custom Plan " + document.getElementById('p6-type').value;
+                    const p6PriceEl = document.getElementById('p6-price');
+                    totalEl.innerText = (p6PriceEl ? p6PriceEl.innerText : '0') + ` ${paymentUnitShort} (หลัก)`;
+                } else {
+                    const plan = plansData.find(p => p.id == planId);
+                    nameEl.innerText = plan.name;
+                    
+                    let sumAll = 0;
+                    activePeople.forEach((p, idx) => {
+                        const mRate = getRate(rates_90_20[p.gender], p.age);
+                        const cRate = getRate(rates_ci50[p.gender], p.age);
+                        const annualLife = Math.round((plan.lifeSum / 1000) * mRate);
+                        const annualCi = Math.round((plan.ciSum / 1000) * cRate);
+                        const sum = Math.round(annualLife * paymentModeVal) + Math.round(annualCi * paymentModeVal);
+                        sumAll += sum;
+                        if (activePeople.length > 1) {
+                            if (idx > 0) priceText += ' | ';
+                            priceText += `P${idx+1}: ${fmt(sum)}`;
+                        }
+                    });
+
+                    if (activePeople.length === 1) {
+                        totalEl.innerText = `${fmt(sumAll)} ${paymentUnitShort}`;
+                    } else {
+                        totalEl.innerText = `รวม: ${fmt(sumAll)} บ. (${priceText})`;
+                    }
+                }
+            }
+        }
+
+        function copyPlanToClipboard(planId, event) {
+            if(event) { event.preventDefault(); event.stopPropagation(); }
+            const plan = plansData.find(p => p.id === planId);
+            const activePeople = people.filter(p => p.active);
+            
+            let details = "";
+            let total = 0;
+            activePeople.forEach((p, idx) => {
+                 const mRate = getRate(rates_90_20[p.gender], p.age);
+                 const cRate = getRate(rates_ci50[p.gender], p.age);
+                 const annualLife = Math.round((plan.lifeSum / 1000) * mRate);
+                 const annualCi = Math.round((plan.ciSum / 1000) * cRate);
+                 const sumPrem = Math.round(annualLife * paymentModeVal) + Math.round(annualCi * paymentModeVal);
+                 total += sumPrem;
+                 const genderText = p.gender === 'm' ? 'ชาย' : 'หญิง';
+                 details += `- ${genderText} ${p.age} ปี : ${fmt(sumPrem)} บ.\n`;
+            });
+
+            const textToCopy = `📋 แผน${plan.id} ${plan.name} (${plan.label})\n💰 ทุนชีวิตต่อคน: ${fmt(plan.lifeSum)} บาท \n🏥 ทุนโรคร้ายต่อคน: ${fmt(plan.ciSum)} บาท\n———————————————\nเบี้ย${paymentModeText}:\n${details}${activePeople.length > 1 ? `✅ เบี้ยรวม: ${fmt(total)} บ.\n` : ''}——————————————— \n📌 จุดเด่นแผนนี้\n✅ เสียชีวิตทุกกรณี: จ่าย 100%\n✅ เจอโรคร้าย (50โรค): จ่ายเงินก้อนทันที\n✅ อยู่ครบสัญญา: รับเงินคืน`;
+
+            const textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "fixed"; textArea.style.left = "-9999px";
+            document.body.appendChild(textArea);
+            textArea.focus(); textArea.select();
+            try { if(document.execCommand('copy')) showToast("คัดลอกข้อมูลแผนเรียบร้อย!"); } catch (err) { console.error(err); }
+            document.body.removeChild(textArea);
+        }
+
+        function sendLine() {
+            const selectedRadio = document.querySelector('input[name="plan"]:checked');
+            if (selectedRadio) {
+                const planId = selectedRadio.value;
+                if(planId === '6') {
+                    let msg = `สวัสดีครับคุณนุ๊ก สนใจแผน Custom Plan (${document.getElementById('p6-type').value})\n`;
+                    msg += `🛡️ ทุนชีวิต: ${document.getElementById('p6-life-display').value}\n`;
+                    msg += `🏥 ทุนโรคร้าย: ${document.getElementById('p6-ci-display').value}\n`;
+                    msg += `💰 ประเมินเบี้ย${paymentModeText}: ${document.getElementById('p6-price').innerText} ${paymentUnitShort}`;
+                    window.open(`https://line.me/ti/p/@nookfwd?text=${encodeURIComponent(msg)}`, '_blank');
+                    return;
+                }
+
+                const plan = plansData.find(p => p.id == planId);
+                const activePeople = people.filter(p => p.active);
+                let priceDetails = "";
+                let total = 0;
+                activePeople.forEach((p, idx) => {
+                     const mRate = getRate(rates_90_20[p.gender], p.age);
+                     const cRate = getRate(rates_ci50[p.gender], p.age);
+                     const annualLife = Math.round((plan.lifeSum / 1000) * mRate);
+                     const annualCi = Math.round((plan.ciSum / 1000) * cRate);
+                     const sumPrem = Math.round(annualLife * paymentModeVal) + Math.round(annualCi * paymentModeVal);
+                     total += sumPrem;
+                     priceDetails += `- ${p.gender==='m'?'ชาย':'หญิง'} ${p.age} ปี: ${fmt(sumPrem)} บ.\n`;
+                });
+                
+                let msg = `สวัสดีครับคุณนุ๊ก สนใจแผนประกัน FWD (${plan.name})\n`;
+                msg += `🛡️ ทุนชีวิต/คน: ${fmt(plan.lifeSum)}\n`;
+                msg += `🏥 ทุนโรคร้าย/คน: ${fmt(plan.ciSum)}\n\n💰 รายละเอียดเบี้ย${paymentModeText}:\n${priceDetails}`;
+                if(activePeople.length > 1) msg += `รวมเบี้ย: ${fmt(total)} บ.`;
+                window.open(`https://line.me/ti/p/@nookfwd?text=${encodeURIComponent(msg)}`, '_blank');
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').innerText = msg;
+            toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 3000);
+        }
+
+        function toggleWealthModal() { document.getElementById('wealth-modal').classList.toggle('active'); }
+        function toggleCIModal() { document.getElementById('ci-modal').classList.toggle('active'); }
+        function toggleBenefitModal() { document.getElementById('benefit-modal').classList.toggle('active'); }
+        function toggleConditionModal() { document.getElementById('conditions-modal').classList.toggle('active'); }
+        function toggleCompareModal() { document.getElementById('compare-modal').classList.toggle('active'); }
+        function toggleReplyModal() { document.getElementById('reply-modal').classList.toggle('active'); }
+        
+        function togglePaymentCompareModal() { 
+            const modal = document.getElementById('payment-compare-modal');
+            modal.classList.toggle('active'); 
+            if(modal.classList.contains('active')) renderPaymentCompare();
+        }
+
+        function renderPaymentCompare() {
+            const container = document.getElementById('payment-compare-content');
+            const selectedRadio = document.querySelector('input[name="plan"]:checked');
+            if (!selectedRadio) {
+                container.innerHTML = '<div class="text-center p-4 text-slate-500 font-bold">กรุณาเลือกแผนความคุ้มครองก่อนค่ะ</div>';
+                return;
+            }
+
+            const planId = selectedRadio.value;
+            let planName = '';
+            let isP6 = planId === '6';
+
+            let baseAnnualTotal = 0;
+            let halfAnnualTotal = 0;
+            let monthlyAnnualTotal = 0;
+
+            if (isP6) {
+                planName = "Custom Plan (" + document.getElementById('p6-type').value + ")";
+                let p6Type = document.getElementById('p6-type').value;
+                let p6LifeSum = parseInt(document.getElementById('p6-life-range').value) || 0;
+                let p6CiToggle = document.getElementById('p6-ci-toggle');
+                let p6CiSum = (p6CiToggle && p6CiToggle.checked) ? parseInt(document.getElementById('p6-ci-range').value) : 0;
+                let mainRates = (p6Type === '90/10') ? rates_90_10 : rates_90_20;
+
+                people.forEach((p) => {
+                    if (p.active) {
+                        let mRate = getRate(mainRates[p.gender], p.age);
+                        if (p6LifeSum >= 500000) mRate = Math.max(0, mRate - 1);
+                        let cRate = p6CiSum > 0 ? getRate(rates_ci50[p.gender], p.age) : 0;
+
+                        let lBase = Math.round((p6LifeSum / 1000) * mRate);
+                        let cBase = Math.round((p6CiSum / 1000) * cRate);
+
+                        baseAnnualTotal += (lBase + cBase);
+                        halfAnnualTotal += (Math.round(lBase * 0.52) * 2 + Math.round(cBase * 0.52) * 2);
+                        monthlyAnnualTotal += (Math.round(lBase * 0.09) * 12 + Math.round(cBase * 0.09) * 12);
+                    }
+                });
+            } else {
+                const plan = plansData.find(p => p.id == planId);
+                planName = `แผน ${plan.id} (${plan.name})`;
+                people.forEach((p) => {
+                    if (p.active) {
+                        const mRate = getRate(rates_90_20[p.gender], p.age);
+                        const cRate = getRate(rates_ci50[p.gender], p.age);
+                        let lBase = Math.round((plan.lifeSum / 1000) * mRate);
+                        let cBase = Math.round((plan.ciSum / 1000) * cRate);
+
+                        baseAnnualTotal += (lBase + cBase);
+                        halfAnnualTotal += (Math.round(lBase * 0.52) * 2 + Math.round(cBase * 0.52) * 2);
+                        monthlyAnnualTotal += (Math.round(lBase * 0.09) * 12 + Math.round(cBase * 0.09) * 12);
+                    }
+                });
+            }
+
+            const saveMonthly = monthlyAnnualTotal - baseAnnualTotal;
+            const saveHalf = halfAnnualTotal - baseAnnualTotal;
+            
+            let activePeopleCount = people.filter(p => p.active).length;
+            let noteText = activePeopleCount > 1 ? `คำนวณรวมเบี้ยสำหรับครอบครัว (${activePeopleCount} คน)` : `สำหรับ ${people[0].gender === 'm' ? 'ชาย' : 'หญิง'} ${people[0].age} ปี`;
+
+            container.innerHTML = `
+                <div class="text-center mb-4">
+                    <h4 class="font-bold text-slate-800 text-lg">${planName}</h4>
+                    <p class="text-[11px] text-slate-500 font-medium mt-1">${noteText}</p>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <!-- Yearly: The Hero -->
+                    <div class="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-4 text-white shadow-lg relative overflow-hidden">
+                        <div class="absolute -right-4 -top-4 w-24 h-24 bg-white opacity-10 rounded-full"></div>
+                        <div class="absolute -bottom-6 -left-6 w-20 h-20 bg-black opacity-10 rounded-full"></div>
+                        <div class="flex justify-between items-center mb-2 relative z-10">
+                            <div class="font-bold text-lg"><i class="fas fa-star text-yellow-300 mr-1"></i> รายปี</div>
+                            <div class="bg-white text-orange-600 text-[10px] font-extrabold px-2.5 py-1 rounded-full shadow-sm">คุ้มที่สุด แนะนำ!</div>
+                        </div>
+                        <div class="text-3xl font-extrabold mb-1 relative z-10">${fmt(baseAnnualTotal)} <span class="text-sm font-medium opacity-90">บาท/ปี</span></div>
+                        <div class="text-[11px] opacity-90 relative z-10">จ่ายครั้งเดียว คุ้มครองยาว 1 ปีเต็ม ประหยัดที่สุด</div>
+                    </div>
+
+                    <!-- Half-Yearly -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                        <div class="flex justify-between items-start mb-1">
+                            <div class="font-bold text-slate-700 text-base"><i class="fas fa-calendar-alt text-slate-400 mr-1.5 w-4 text-center"></i> ราย 6 เดือน</div>
+                            <div class="text-right">
+                                <div class="text-xl font-bold text-slate-800">${fmt(halfAnnualTotal/2)} <span class="text-[10px] font-normal text-slate-500">บ./งวด</span></div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 rounded-lg p-2.5 mt-2 flex justify-between items-center text-[11px] border border-slate-100">
+                            <span class="text-slate-500">รวม 1 ปี: <span class="font-bold text-slate-700">${fmt(halfAnnualTotal)}</span> บ.</span>
+                            <span class="text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded">แพงกว่า ${fmt(saveHalf)} บ.</span>
+                        </div>
+                    </div>
+
+                    <!-- Monthly -->
+                    <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                        <div class="flex justify-between items-start mb-1">
+                            <div class="font-bold text-slate-700 text-base"><i class="fas fa-calendar-day text-slate-400 mr-1.5 w-4 text-center"></i> รายเดือน</div>
+                            <div class="text-right">
+                                <div class="text-xl font-bold text-slate-800">${fmt(monthlyAnnualTotal/12)} <span class="text-[10px] font-normal text-slate-500">บ./งวด</span></div>
+                            </div>
+                        </div>
+                        <div class="bg-slate-50 rounded-lg p-2.5 mt-2 flex justify-between items-center text-[11px] border border-slate-100">
+                            <span class="text-slate-500">รวม 1 ปี: <span class="font-bold text-slate-700">${fmt(monthlyAnnualTotal)}</span> บ.</span>
+                            <span class="text-red-600 font-bold bg-red-50 px-2 py-0.5 rounded">แพงกว่า ${fmt(saveMonthly)} บ.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-5">
+                    <button onclick="document.getElementById('payment-mode').value='yearly'; setPaymentMode(); togglePaymentCompareModal();" class="w-full bg-slate-800 text-white text-sm font-bold py-3.5 rounded-xl shadow-lg hover:bg-slate-700 transition-colors flex items-center justify-center gap-2 active:scale-95">
+                        <i class="fas fa-check-circle text-green-400 text-lg"></i> เลือกชำระแบบ 'รายปี'
+                    </button>
+                    <p class="text-center text-[10px] text-slate-400 mt-2">ประหยัดเงินในกระเป๋าได้เยอะเลยค่ะ 😊</p>
+                </div>
+            `;
+        }
+
+        async function exportCompareImage() {
+            const captureContainer = document.getElementById('compare-capture-container');
+            const tableContainer = document.getElementById('compare-export-table-container');
+            const infoTextEl = document.getElementById('compare-export-people-info');
+            
+            // 1. Setup Info Text
+            const activePeople = people.filter(p => p.active);
+            let infoText = '';
+            if (activePeople.length === 1) {
+                infoText = `สำหรับ: ${activePeople[0].gender === 'm' ? 'ชาย' : 'หญิง'} อายุ ${activePeople[0].age} ปี`;
+            } else {
+                let pTexts = activePeople.map((p, i) => `คนที่ ${i+1}: ${p.gender === 'm' ? 'ชาย' : 'หญิง'} ${p.age} ปี`).join(', ');
+                infoText = `แผนครอบครัว: ${pTexts}`;
+            }
+            infoTextEl.innerText = infoText;
+
+            // 2. Clone Table and Clean it up
+            const sourceTable = document.querySelector('#compare-modal table').cloneNode(true);
+            
+            // Remove the interactive toggles
+            const labels = sourceTable.querySelectorAll('label');
+            labels.forEach(l => l.remove());
+
+            // Clean up table classes for static export
+            const thead = sourceTable.querySelector('thead');
+            if(thead) {
+                thead.classList.remove('sticky', 'top-0', 'z-10', 'bg-slate-50');
+            }
+
+            sourceTable.className = 'compare-export-table';
+            tableContainer.innerHTML = '';
+            tableContainer.appendChild(sourceTable);
+
+            // เอาสีส้มอ่อนที่อาจขัดกับการไล่สีออกตอนส่งออกภาพ
+            const orangeTds = tableContainer.querySelectorAll('td.bg-orange-50\\/20');
+            orangeTds.forEach(td => td.classList.remove('bg-orange-50/20'));
+
+            // 3. Make visible and capture
+            captureContainer.style.left = '0';
+            captureContainer.style.visibility = 'visible';
+            captureContainer.style.zIndex = '9999';
+
+            showToast("กำลังสร้างรูปภาพ...");
+
+            try {
+                await new Promise(r => setTimeout(r, 200)); // wait for rendering
+                const canvas = await html2canvas(captureContainer, {
+                    scale: 3, // เพิ่มความละเอียดภาพ (Resolution) ให้ชัดเป๊ะ!
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                });
+                
+                const imgData = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = `FWD_Compare_Plan.png`;
+                link.href = imgData;
+                link.click();
+                showToast("บันทึกรูปภาพเปรียบเทียบเรียบร้อย!");
+            } catch (error) {
+                console.error(error);
+                alert("เกิดข้อผิดพลาดในการบันทึกรูปภาพ");
+            } finally {
+                captureContainer.style.visibility = 'hidden';
+                captureContainer.style.zIndex = '-9999';
+                captureContainer.style.left = '-9999px';
+            }
+        }
+
+        function openReplyModal() {
+            const sel = document.getElementById('reply-plan-select');
+            sel.innerHTML = '';
+            plansData.forEach(p => {
+                sel.innerHTML += `<option value="${p.id}">แผน ${p.name} (ชีวิต ${fmt(p.lifeSum)} / โรคร้าย ${fmt(p.ciSum)})</option>`;
+            });
+            if(plan6Unlocked) {
+                sel.innerHTML += `<option value="6">Custom Plan (ออกแบบเอง)</option>`;
+            }
+            const currentSelected = document.querySelector('input[name="plan"]:checked');
+            if (currentSelected) sel.value = currentSelected.value;
+            renderReplyMessages();
+            toggleReplyModal();
+        }
+
+        function renderReplyMessages() {
+            const container = document.getElementById('reply-messages-container');
+            const planId = document.getElementById('reply-plan-select').value;
+            
+            let life = 0, ci = 0;
+            let isP6OnlyLife = false;
+
+            if(planId === '6') {
+                life = parseInt(document.getElementById('p6-life-range').value);
+                const ciToggle = document.getElementById('p6-ci-toggle');
+                ci = (ciToggle && ciToggle.checked) ? parseInt(document.getElementById('p6-ci-range').value) : 0;
+                if (ci === 0) isP6OnlyLife = true;
+            } else {
+                const p = plansData.find(x => x.id == planId);
+                life = p.lifeSum;
+                ci = p.ciSum;
+            }
+            const ciText = ci >= 1000000 ? (ci/1000000) % 1 === 0 ? (ci/1000000) + " ล้าน" : (ci/1000000).toFixed(1) + " ล้าน" : fmt(ci);
+            
+            let templates = [];
+
+            if (isP6OnlyLife) {
+                let p6Type = document.getElementById('p6-type').value;
+                let payYears = p6Type === '90/10' ? '10' : '20';
+                let lifeText = life >= 1000000 ? (life/1000000) % 1 === 0 ? (life/1000000) + " ล้าน" : (life/1000000).toFixed(1) + " ล้าน" : fmt(life);
+                const monthlySaving = Math.round((life / 1000000) * 2000); // Roughly estimated
+
+                templates = [
+`แผน Custom นี้ นุ๊กออกแบบมาเพื่อเน้น "การสร้างกองมรดกเงินสด" โดยเฉพาะเลยค่ะ 
+จุดเด่นคือสร้างเงินก้อน ${fmt(life)} บาท ให้ครอบครัวได้ทันทีตั้งแต่วันแรกที่อนุมัติ โดยจ่ายเบี้ยคงที่ ไม่ปรับเพิ่มตามอายุตลอดสัญญาค่ะ`,
+
+`อยากให้มองแผนนี้เป็นการ "ซื้อเวลา" และ "ซื้อความชัวร์" ค่ะ 
+สมมุติว่าเราตั้งใจเก็บเงินให้ได้ ${lifeText}บาท ถ้าเก็บเดือนละ ${fmt(monthlySaving)} บาท ต้องใช้เวลาถึง 40 ปีเลยนะคะ
+แต่แผนนี้ช่วยย่นเวลาและรับประกันว่า ไม่ว่าจะเกิดอะไรขึ้น เงิน ${lifeText}บาท นี้จะส่งถึงมือคนที่เรารักแน่นอน 100% ตั้งแต่วันแรกเลยค่ะ`,
+
+`แผนนี้ยืดหยุ่นมากนะคะ ส่งเบี้ยครบ ${payYears} ปีตามกำหนด ก็หยุดส่งได้เลย แล้วรับความคุ้มครองยาวๆ ต่อไปถึงอายุ 90 
+หรือถ้าในอนาคตลูกหลานเรียนจบ โตหมดแล้ว เราหมดห่วง และอยากเอาเงินก้อนนี้ออกมาใช้เองตอนเกษียณ ก็สามารถเวนคืนมูลค่าเงินสดออกมาได้ค่ะ เหมือนบังคับตัวเองออมเงินแถมได้ความคุ้มครองฟรีๆ ตลอดทางเลยค่ะ`,
+
+`ปกตินุ๊กจะแนะนำให้ทำพ่วงโรคร้ายแรงไว้ด้วยเพื่อความอุ่นใจ แต่ถ้าลูกค้ามีสวัสดิการสุขภาพตรงนั้นครอบคลุมอยู่แล้ว หรืออยากโฟกัสที่การเก็บเงินก้อนเพื่อเป็นมรดกเพียวๆ แผนที่ตัดโรคร้ายแรงออกนี้จะคุ้มค่าเงินทุกบาทที่จ่ายมาที่สุดเลยค่ะ 😊`,
+
+`ถ้าระยะเวลาส่งเบี้ย ${payYears} ปี หรือเบี้ยต่อปีแอบตึงไปนิด แจ้งนุ๊กได้เลยนะคะ 
+นุ๊กสามารถปรับลดทุนประกันลงมาให้อยู่ในงบที่ลูกค้าส่งไหวแบบสบายๆ ไม่เป็นภาระได้ค่ะ เริ่มสร้างความมั่นคงจากก้อนเล็กๆ ก่อน ค่อยๆ สะสมไป ดีกว่าไม่มีเลยนะคะ 💖`
+                ];
+            } else {
+                const monthlySaving = Math.round((ci / 2000000) * 4000);
+                templates = [
+`แผนนี้เป็นการวางแผนแบบ 2 สัญญาคู่กัน เพื่อให้คุ้มครองครบทั้งชีวิตและโรคร้ายแรง
+
+🔹 สัญญาหลัก (ประกันชีวิต)
+• วางแผนระยะยาว 20 ปี
+• ส่งเบี้ยตามแผน เมื่อครบกำหนดสามารถ หยุดส่งเบี้ยได้
+• ความคุ้มครองชีวิตยังอยู่ตามเงื่อนไข
+• เป็นฐานความมั่นคงของแผนทั้งหมด
+
+🔹 สัญญาโรคร้ายแรง (CI)
+• เป็นสัญญา รายปี ต่ออายุปีต่อปี
+• ถ้าลูกค้ายังต้องการความคุ้มครองโรคร้ายแรง
+✔️ต้องส่งเบี้ยต่อเนื่องในแต่ละปี
+• เบี้ยจะเพิ่มตามอายุที่มากขึ้น (ตามตาราง)
+
+📍 จุดสำคัญที่อยากให้ลูกค้าเข้าใจ
+• สัญญาหลัก = วางแผนยาว หยุดส่งได้ตามแผน
+• สัญญาโรคร้ายแรง = ถ้าอยากคุ้มครอง ต้องส่งต่อ
+• ทั้งสองสัญญาทำงานคนละหน้าที่ แต่เสริมกัน
+
+แผนนี้คือการวางรากฐานตั้งแต่วันนี้
+เพื่อให้อนาคตมีทั้งความคุ้มครองชีวิตและโรคร้ายแรง
+นุ๊กอยากให้ลูกค้ามีแผนที่พร้อมใช้ ไม่ใช่แผนที่มาคิดตอนเกิดเหตุค่ะ
+
+ขออธิบายนะคะ แผนมรดกมี 2 ส่วน
+1. เงินออม ${fmt(life)} บาท จ่ายเบี้ย 20 ปีและหยุดส่งค่ะ
+2. โรคร้ายแรง ${fmt(ci)} คุ้มครองปีต่อปีค่ะ เบี้ยปรับตามอายุ`,
+                    
+`อยากจะแนะนำเป็นไอเดียสำหรับการทำประกันมรดกแผนนี้ค่ะ ให้ลูกค้ามองเป็นการเช่าความคุ้มครองเงินสด ${ciText}บาท สมมุติว่าเราไม่ทำประกัน แล้วอยากส่งต่อมรดก ${ciText}บาท ถ้าเราเลือกที่จะออมเดือนละ ${fmt(monthlySaving)} บาท ต้องใช้เวลาถึง 42ปีถึงจะมีมรดก ${ciText}บาทค่ะ แค่เราไม่ต้องเก็บเงินเปลี่ยนเป็นการทำประกันแทน ก็มีมรดก ${ciText}บาทได้ตั้งแต่วันแรกที่อนุมัติค่ะ`,
+                    
+`- นุ๊กขออนุญาตส่งปุ่มติดต่อไว้ให้นะคะ หากลูกค้ามีคำถามเรื่องเงื่อนไข หรือขั้นตอนการทำประกัน กดปุ่มนี้เพื่อคุยกับนุ๊กได้เลยค่ะจะได้ข้อมูลที่ชัดเจนและครบถ้วนที่สุด เพื่อประกอบการตัดสินใจค่ะ ยินดีบริการเสมอนะคะ`,
+                    
+`เบี้ยจะปรับทุกปีตามอายุและความเสี่ยงจริง ๆ ค่ะ
+แต่นุ๊กอยากให้ลูกค้ามองเป็นช่วงใกล้ ๆ ประมาณ 4–5 ปีแรกมากกว่านะคะ เพราะเป็นช่วงที่แผนนี้จำเป็นกับเรามากที่สุด
+
+ช่วงนี้สุขภาพยังสมัครได้ เงื่อนไขยังไม่ซับซ้อน และเบี้ยยังอยู่ในระดับที่รับไหว
+อนาคตอีก 20 ปีเรายังไม่จำเป็นต้องตัดสินใจตอนนี้ก็ได้ เดี๋ยวค่อยกลับมาวางแผนปรับกันอีกทีค่ะ
+
+นุ๊กอยากให้ลูกค้ามีความคุ้มครองในช่วงที่ยังทำได้ก่อน เผื่อเหตุไม่คาดฝันขึ้นมา จะได้มีเงินก้อนดูแลตัวเองและครอบครัวค่ะ`,
+
+`ได้เลยค่ะ นุ๊กเข้าใจเลย เรื่องนี้สำคัญมากต้องปรึกษาครอบครัวก่อนอยู่แล้วค่ะ 😊 
+
+แต่อยากฝากมุมนี้ไว้นิดนึงนะคะ... เรื่องสุขภาพบางทีมันรอไม่ได้ค่ะ ถ้าวันไหนครอบครัวเห็นด้วย แต่วันนั้นสุขภาพเราไม่อำนวยให้ทำประกันแล้ว มันจะน่าเสียดายมากๆ ค่ะ 
+
+ถ้านุ๊กสามารถช่วยตอบข้อสงสัยตรงไหน เพื่อให้แฟนลูกค้ามั่นใจขึ้นได้ แจ้งนุ๊กได้ตลอดเลยนะคะ ยินดีมากๆ ค่ะ`,
+
+`ถ้ารู้สึกว่าเบี้ยแอบตึงไปนิดนึง นุ๊กแนะนำว่าเราปรับลดทุนโรคร้ายแรงลงมาก่อนให้อยู่ในงบที่เราสบายใจดีไหมคะ? 
+
+คอนเซปต์ของนุ๊กคือ "มีน้อยดีกว่าไม่มีเลย" ค่ะ เริ่มสร้างเกราะป้องกันไว้ก่อน อนาคตถ้ารายได้ขยับขึ้น เราค่อยมาวางแผนซื้อเพิ่มทีหลังได้สบายมากค่ะ เอาแผนที่เราส่งไหวและไม่เป็นภาระดีที่สุดค่ะ 💖`,
+
+`เยี่ยมเลยค่ะที่มีประกันสุขภาพอยู่แล้ว! 👍 แต่ต้องกระซิบว่า ประกันสุขภาพจะจ่ายตรงให้ "โรงพยาบาล" เป็นค่ารักษาค่ะ 
+
+ส่วนแผนโรคร้ายแรงก้อนนี้ จะจ่ายเป็นเงินสดเข้า "บัญชีเรา" โดยตรงเลย เผื่อช่วงที่ป่วยต้องหยุดงานขาดรายได้ หรือต้องซื้ออาหารเสริมดีๆ จ้างพยาบาลมาดูแล เงินก้อนนี้แหละค่ะที่จะมาช่วยซัพพอร์ตครอบครัวเราไม่ให้สะดุดค่ะ ✌️`,
+
+`ดีใจด้วยนะคะที่ตอนนี้สุขภาพแข็งแรง 100% เลย! นี่แหละค่ะคือ "นาทีทอง" ของการทำประกัน 
+
+เพราะประกันเป็นของชิ้นเดียวในโลกที่เราต้องซื้อตอนที่ "ยังไม่จำเป็นต้องใช้" ค่ะ ถ้าวันไหนมีอาการเจ็บป่วยโผล่มาแล้ว บริษัทอาจจะเพิ่มเบี้ยหรือรับประกันยากขึ้น นุ๊กอยากให้ทำตอนที่สุขภาพดีๆ เงื่อนไขผ่านฉลุยแบบนี้เลยค่ะ ชัวร์ที่สุด! ✨`,
+
+`กังวลเรื่องส่งระยะยาวใช่ไหมคะ? นุ๊กอธิบายแบบนี้ค่ะ... 
+
+ตัวโรคร้ายแรง (CI) เป็นสัญญาปีต่อปี ปีไหนเราตึงๆ เราเลือกไม่ต่อก็ได้ค่ะ 
+ส่วนตัวประกันชีวิต 20 ปี ถ้าส่งไปสักระยะแล้วหมุนไม่ทันจริงๆ มันมีมูลค่าเงินสดในกรมธรรม์ให้เรากู้มาจ่ายเบี้ย หรือจะใช้สิทธิ์หยุดส่งแต่ยังคุ้มครองต่อก็ทำได้ค่ะ 
+
+แผนมันยืดหยุ่นได้ นุ๊กคอยดูแลและช่วยปรับแผนให้ตลอดทางค่ะ ไม่ต้องห่วงเลย 🥰`,
+
+`หลายคนเสียดายเบี้ยโรคร้ายแรงเพราะมองว่าเป็นเบี้ยทิ้ง แต่นุ๊กอยากให้มองว่ามันเหมือน "ยางอะไหล่รถยนต์" หรือ "ประกันรถชั้น 1" ค่ะ 
+
+เราจ่ายเงินซื้อไว้โดยที่ภาวนาขอให้ไม่ได้ใช้มันเลย... แต่ถ้าแจ็คพอตเกิดขึ้นมา เงินหลักพันหลักหมื่นที่เราจ่ายไป จะช่วยปกป้องเงินเก็บหลักล้านของเราไว้ ไม่ให้หายวับไปกับตาค่ะ คุ้มกว่ากันเยอะเลยนะคะ 🛡️`
+                ];
+            }
+            
+            container.innerHTML = templates.map((text, i) => `
+                <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+                    <div class="flex justify-between items-center mb-2 border-b border-slate-100 pb-2">
+                        <h4 class="font-bold text-slate-700 text-sm"><span class="bg-slate-100 text-slate-500 px-2 py-0.5 rounded text-xs mr-1">${i+1}</span> ข้อความที่ ${i+1}</h4>
+                        <button onclick="copySpecificReply(${i})" class="bg-fwd text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-orange-600 transition-colors flex items-center gap-1 shadow-sm">
+                            <i class="far fa-copy"></i> คัดลอก
+                        </button>
+                    </div>
+                    <textarea id="reply-text-${i}" class="w-full text-sm text-slate-600 bg-slate-50/50 border border-slate-100 rounded-lg p-3 focus:outline-none focus:border-fwd focus:ring-1 focus:ring-orange-100 resize-y" rows="${text.split('\n').length > 5 ? 8 : 4}">${text}</textarea>
+                </div>
+            `).join('');
+        }
+        
+        function copySpecificReply(index) {
+            const textarea = document.getElementById(`reply-text-${index}`);
+            textarea.select();
+            document.execCommand('copy');
+            showToast("คัดลอกข้อความที่ " + (index + 1) + " เรียบร้อย!");
+        }
+
+        async function fetchGemini(prompt, textEl, loadingEl, contentEl) {
+            loadingEl.classList.remove('hidden'); 
+            contentEl.classList.add('hidden');
+
+            try {
+                // วิ่งไปหาหลังบ้าน (Netlify Function) ของเราเอง แทนการส่งไป Google ตรงๆ
+                const response = await fetch('/.netlify/functions/gemini', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: prompt })
+                });
+
+                const data = await response.json();
+
+                if(data.candidates && data.candidates[0]) {
+                    textEl.innerText = data.candidates[0].content.parts[0].text;
+                } else {
+                    textEl.innerText = "ขออภัยค่ะ ระบบไม่สามารถประมวลผลได้ในขณะนี้";
+                }
+                loadingEl.classList.add('hidden'); 
+                contentEl.classList.remove('hidden');
+            } catch (error) {
+                console.error(error);
+                textEl.innerText = "ขออภัยค่ะ ระบบประมวลผลขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้งนะคะ";
+                loadingEl.classList.add('hidden'); 
+                contentEl.classList.remove('hidden');
+            }
+        }
+
+        function getPrimaryPlanContext() {
+            const mainP = people[0];
+            const genderStr = mainP.gender === 'm' ? "ชาย" : "หญิง";
+            const selRadio = document.querySelector('input[name="plan"]:checked');
+            let planName = "N/A", life = 0, ci = 0, premium = "N/A";
+            
+            if(selRadio) {
+                const pid = selRadio.value;
+                if(pid === '6') {
+                    planName = "Custom Plan " + document.getElementById('p6-type').value;
+                    life = document.getElementById('p6-life-display').value;
+                    ci = document.getElementById('p6-ci-display').value;
+                    premium = document.getElementById('p6-price').innerText;
+                } else {
+                    const p = plansData.find(x => x.id == pid);
+                    planName = p.name;
+                    life = fmt(p.lifeSum);
+                    ci = fmt(p.ciSum);
+                    const mRate = getRate(rates_90_20[mainP.gender], mainP.age);
+                    const cRate = getRate(rates_ci50[mainP.gender], mainP.age);
+                    const annualLife = Math.round((p.lifeSum / 1000) * mRate);
+                    const annualCi = Math.round((p.ciSum / 1000) * cRate);
+                    premium = fmt(Math.round(annualLife * paymentModeVal) + Math.round(annualCi * paymentModeVal));
+                }
+            }
+            return { genderStr, age: mainP.age, planName, life, ci, premium };
+        }
+
+        function callGeminiAdvisor() {
+            const box = document.getElementById('ai-advisor-box');
+            document.getElementById('ai-objection-box').classList.add('hidden');
+            document.getElementById('ai-sales-box').classList.add('hidden');
+            if(!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
+            box.classList.remove('hidden');
+            const ctx = getPrimaryPlanContext();
+            const prompt = `Role: คุณคือ 'คุณนุ๊ก' ที่ปรึกษาการเงินอาวุโสจาก FWD Persona: แทนตัวเองว่า 'นุ๊ก' ลงท้าย 'ค่ะ' เสมอ สุภาพ นอบน้อม \nข้อมูลผู้เอาประกันหลัก: เพศ ${ctx.genderStr} อายุ ${ctx.age} ปี\nแผนที่เลือก: ${ctx.planName}\nทุนชีวิต: ${ctx.life} บาท\nทุนโรคร้ายแรง: ${ctx.ci} บาท\nเบี้ยประกัน (เฉพาะผู้เอาประกันหลัก): ${ctx.premium} บาท (${paymentModeText})\n\nโจทย์: วิเคราะห์จุดเด่นของแผนนี้ ชี้ให้เห็นถึงความมั่นคงและความคุ้มค่า (สั้นๆ 3 บรรทัด)`;
+            fetchGemini(prompt, document.getElementById('ai-text'), document.getElementById('ai-loading'), document.getElementById('ai-content'));
+        }
+
+        function toggleObjectionBox() {
+            const box = document.getElementById('ai-objection-box');
+            document.getElementById('ai-advisor-box').classList.add('hidden');
+            document.getElementById('ai-sales-box').classList.add('hidden');
+            box.classList.toggle('hidden');
+            if(!box.classList.contains('hidden')) document.getElementById('objection-input').focus();
+        }
+
+        function askGeminiObjection() {
+            const inputVal = document.getElementById('objection-input').value.trim();
+            if(!inputVal) return;
+            const ctx = getPrimaryPlanContext();
+            const prompt = `Role: คุณคือ 'คุณนุ๊ก' ที่ปรึกษาการเงินอาวุโสจาก FWD Persona: พูดจาสุภาพ นุ่มนวล ให้เกียรติลูกค้า (แทนตัวเองว่า 'นุ๊ก' ลงท้าย 'ค่ะ')\nContext: นำเสนอแผน 90/20 + CI50 ให้ลูกค้าเพศ ${ctx.genderStr} อายุ ${ctx.age} ปี (แผน: ${ctx.planName})\nCustomer Objection: "${inputVal}"\n\nTask: ช่วยร่างคำตอบสำหรับข้อโต้แย้งนี้ สั้นๆ 2-3 ประโยค ด้วยความเข้าใจและเป็นมืออาชีพ`;
+            fetchGemini(prompt, document.getElementById('objection-text'), document.getElementById('objection-loading'), document.getElementById('objection-content'));
+        }
+
+        function toggleSalesBox() {
+            const box = document.getElementById('ai-sales-box');
+            document.getElementById('ai-advisor-box').classList.add('hidden');
+            document.getElementById('ai-objection-box').classList.add('hidden');
+            box.classList.toggle('hidden');
+            if(!box.classList.contains('hidden')) document.getElementById('sales-input').focus();
+        }
+
+        function askGeminiSales() {
+            const inputVal = document.getElementById('sales-input').value.trim();
+            if(!inputVal) return;
+            const ctx = getPrimaryPlanContext();
+            const prompt = `Role: คุณคือ 'คุณนุ๊ก' นักวางแผนการเงินมืออาชีพจาก FWD Persona: สุภาพ เรียบร้อย ให้เกียรติผู้ฟัง (แทนตัวเองว่า 'นุ๊ก' ลงท้าย 'ค่ะ')\nContext: ลูกค้าหลักเพศ ${ctx.genderStr} อายุ ${ctx.age} ปี (ทุนชีวิต: ${ctx.life}, ทุนโรคร้าย: ${ctx.ci}, เบี้ย: ${ctx.premium} ${paymentModeText})\nUser Request: ช่วยขายแผนนี้โดยใช้แนวคิด '${inputVal}'\n\nTask: ร่างบทสนทนาการขายสั้นๆ 3-4 บรรทัด โน้มน้าวอย่างมีเหตุผลและน่าเชื่อถือ`;
+            fetchGemini(prompt, document.getElementById('sales-text'), document.getElementById('sales-loading'), document.getElementById('sales-content'));
+        }
+
+        function toggleFutureOverlay() {
+            const overlay = document.getElementById('future-overlay');
+            if (!overlay.classList.contains('active')) {
+                overlay.classList.add('active'); document.body.style.overflow = 'hidden'; renderFutureTable();
+            } else {
+                overlay.classList.remove('active'); document.body.style.overflow = ''; 
+            }
+        }
+        function syncDuration(val) { document.getElementById('future-duration').value = val; document.getElementById('future-duration-mobile').value = val; }
+
+        function getFutureTableData() {
+            const selRadio = document.querySelector('input[name="plan"]:checked');
+            if(!selRadio) return null;
+            const mainP = people[0];
+            let lifeSum, ciSum, planType="90/20";
+            const pid = selRadio.value;
+            if(pid==='6') {
+                lifeSum = parseInt(document.getElementById('p6-life-range').value);
+                const ciToggle = document.getElementById('p6-ci-toggle');
+                ciSum = (ciToggle && ciToggle.checked) ? parseInt(document.getElementById('p6-ci-range').value) : 0;
+                planType = document.getElementById('p6-type').value;
+            } else {
+                const p = plansData.find(x=>x.id==pid);
+                lifeSum = p.lifeSum; ciSum = p.ciSum;
+            }
+            const duration = parseInt(document.getElementById('future-duration').value);
+            let endAge = (duration === 60 || duration === 84) ? duration : mainP.age + duration - 1;
+            if (endAge > 84) endAge = 84;
+            if(endAge < mainP.age) endAge = mainP.age;
+            let mainRates = (planType==='90/10') ? rates_90_10 : rates_90_20;
+            let mRate = getRate(mainRates[mainP.gender], mainP.age);
+            if(lifeSum >= 500000) mRate = Math.max(0, mRate - 1);
+            const fixedLifePremAnnual = Math.round((lifeSum/1000)*mRate);
+            const fixedLifePrem = Math.round(fixedLifePremAnnual * paymentModeVal);
+            const payTerm = (planType==='90/10') ? 10 : 20;
+            let yearCount = 0, rows = [];
+            for(let age=mainP.age; age<=endAge; age++) {
+                yearCount++;
+                let lPrem = (yearCount <= payTerm) ? fixedLifePrem : 0;
+                let cPrem = 0;
+                if (ciSum > 0 && age <= 84) {
+                    let cRateStep = getRate(rates_ci50[mainP.gender], age);
+                    let cPremAnnual = Math.round((ciSum/1000)*cRateStep);
+                    cPrem = Math.round(cPremAnnual * paymentModeVal);
+                }
+                rows.push({ age, year: yearCount, lPrem, cPrem, total: lPrem + cPrem });
+            }
+            return { rows, lifeSum, ciSum, planType, gender: mainP.gender, age: mainP.age };
+        }
+
+        function generateTableHTML(rows, lifeSum, ciSum, planType, gender, age, isFooter = false, totalRows = 0) {
+            const titleAge = `ตารางส่งเบี้ยประกัน (เบี้ย${paymentModeText}) ${gender==='m'?'ชาย':'หญิง'} ${age} ปี (ผู้เอาประกันหลัก)`;
+            const hasCI = ciSum > 0;
+            const colGroup = hasCI ? `<colgroup><col style="width: 10%"><col style="width: 10%"><col style="width: 26%"><col style="width: 27%"><col style="width: 27%"></colgroup>` : `<colgroup><col style="width: 15%"><col style="width: 15%"><col style="width: 40%"><col style="width: 30%"></colgroup>`;
+            const ciHeader = hasCI ? `<th class="th-gray" style="vertical-align: middle;"><div style="margin-bottom: 6px; line-height: 1.2;">CI50 ทุน ${fmt(ciSum)}</div><div style="font-size:10px; color:#d97706;">(เบี้ยปรับตามวัย)</div></th>` : '';
+            const headerColSpan = hasCI ? 5 : 4;
+            let tableHtml = `<table class="fwd-table w-full mb-4">${colGroup}<thead><tr class="main-header"><th colspan="${headerColSpan}">${titleAge}</th></tr><tr class="col-header"><th class="th-orange">อายุลูกค้า</th><th class="th-orange">ปีที่</th><th class="th-gray" style="vertical-align: middle;"><div style="margin-bottom: 6px; line-height: 1.2;">IVP${planType} ทุน ${fmt(lifeSum)}</div><div style="font-size:10px; color:#64748b;">(เบี้ยคงที่)</div></th>${ciHeader}<th class="th-light-orange">เบี้ยรวม (${paymentUnitShort.replace('บ./','')})</th></tr></thead><tbody>`;
+            rows.forEach(r => {
+                const ciCell = hasCI ? `<td class="td-money">${fmt(r.cPrem)}</td>` : '';
+                tableHtml += `<tr><td class="td-age">${r.age}</td><td>${r.year}</td><td class="td-money">${fmt(r.lPrem)}</td>${ciCell}<td class="td-total">${fmt(r.total)}</td></tr>`;
+            });
+            tableHtml += `</tbody>`;
+            if(isFooter) {
+                const summaryText = hasCI ? `2 สัญญา ความคุ้มครองสูงสุด ${fmt(lifeSum + ciSum)} บาท` : `1 สัญญา ความคุ้มครองสูงสุด ${fmt(lifeSum)} บาท`;
+                tableHtml += `<tfoot><tr><td colspan="2">สรุป ${totalRows} ปี</td><td colspan="${hasCI ? 3 : 2}">${summaryText}</td></tr></tfoot>`;
+            }
+            return tableHtml + `</table>`;
+        }
+
+        function renderFutureTable() {
+            const data = getFutureTableData();
+            if(!data) return;
+            document.getElementById('screen-table-container').innerHTML = generateTableHTML(data.rows, data.lifeSum, data.ciSum, data.planType, data.gender, data.age, true, data.rows.length);
+        }
+
+        async function exportFullPDF() {
+            const { jsPDF } = window.jspdf;
+            const data = getFutureTableData();
+            if(!data) return;
+            const captureContainer = document.getElementById('pdf-capture-container');
+            captureContainer.style.left = '0';
+            captureContainer.style.visibility = "visible"; captureContainer.style.zIndex = "9999"; 
+            try {
+                const pdf = new jsPDF('p', 'mm', 'a4'); 
+                const totalRows = data.rows.length;
+                let startIndex = 0, pageNum = 1;
+                const maxAgeInTable = data.rows[data.rows.length - 1].age;
+                let remarkText = data.ciSum > 0 ? (maxAgeInTable > 60 ? "เบี้ย CI50 ปรับเพิ่มขึ้นตามอายุ โดยเฉพาะหลังอายุ 60 ปี มีแนวโน้มปรับเพิ่มขึ้นตามความเสี่ยงด้านสุขภาพ" : "เบี้ย CI50 ปรับเพิ่มขึ้นตามอายุ ในช่วงวัยทำงานมีแนวโน้มปรับเพิ่มขึ้นเฉลี่ยประมาณ 4-8% ต่อปี") : "";
+                while (startIndex < totalRows) {
+                    if(pageNum > 1) pdf.addPage();
+                    let rowsForThisPage = (totalRows >= 46) ? 25 : (pageNum === 1 ? 20 : 25);
+                    const chunkRows = data.rows.slice(startIndex, startIndex + rowsForThisPage);
+                    const isLastPage = (startIndex + rowsForThisPage) >= totalRows;
+                    let htmlContent = `<div class="pdf-page-wrapper"><div class="pdf-page-header">ตารางวางแผนอนาคตลูกค้านุ๊ก</div>${generateTableHTML(chunkRows, data.lifeSum, data.ciSum, data.planType, data.gender, data.age, isLastPage, totalRows)}`;
+                    if(isLastPage) {
+                        let ciRemarkLi = data.ciSum > 0 ? `<li>สัญญาเพิ่มเติมโรคร้ายแรง (CI50): <strong>${remarkText}</strong></li>` : '';
+                        htmlContent += `<div class="pdf-remark"><i class="fas fa-info-circle text-orange-500"></i> <strong>หมายเหตุ:</strong> <ul style="list-style-type: disc; margin-left: 20px; margin-top: 5px;"><li>แบบประกันชีวิตหลัก (IVP): <strong>เบี้ยคงที่</strong> ตลอดสัญญาชำระเบี้ย</li>${ciRemarkLi}</ul></div><div class="pdf-footer"><div>จัดทำโดย: คุณนุ๊ก FWD</div></div>`;
+                    }
+                    htmlContent += `</div>`; 
+                    captureContainer.innerHTML = htmlContent;
+                    const canvas = await html2canvas(captureContainer, { scale: 3.0, useCORS: true, logging: false });
+                    const imgData = canvas.toDataURL('image/jpeg', 1.0); 
+                    const imgWidth = 210, imgHeight = (canvas.height * imgWidth) / canvas.width;
+                    pdf.addImage(imgData, 'JPEG', 0, 0, imgWidth, imgHeight); 
+                    startIndex += rowsForThisPage; pageNum++;
+                }
+                pdf.save(`FWD_Plan_${data.age}.pdf`);
+                showToast("บันทึก PDF เรียบร้อย!");
+            } catch (error) { console.error(error); alert("Error generating PDF"); } finally {
+                captureContainer.style.visibility = "hidden"; captureContainer.style.zIndex = "-9999";
+                captureContainer.style.left = "-9999px";
+            }
+        }
+        window.onload = init;
+    </script>
+</body>
+</html>
